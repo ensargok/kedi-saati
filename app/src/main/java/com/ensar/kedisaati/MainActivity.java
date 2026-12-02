@@ -42,7 +42,8 @@ import java.util.Locale;
  * - Oda gürültülü olursa kedi sinirlenip kulaklık takar.
  *
  * Test jestleri: çift dokun → ışık modu (otomatik / karanlık / aydınlık),
- * uzun bas → sensör değerleri, üç parmakla dokun → hava sahnesini hemen başlat.
+ * uzun bas → sensör değerleri, iki parmakla dokun → ses efektleri aç/kapat,
+ * üç parmakla dokun → hava sahnesini hemen başlat.
  */
 public class MainActivity extends Activity {
 
@@ -80,6 +81,8 @@ public class MainActivity extends Activity {
     private IsikIzleyici isik;
     private SesIzleyici ses;
     private HavaServisi hava;
+    private SesEfektleri efekt;
+    private int enCokParmak;
 
     private SimpleDateFormat saatBicimi, tarihBicimi;
     private String sonSaatMetni = "";
@@ -187,6 +190,7 @@ public class MainActivity extends Activity {
         isik = new IsikIzleyici(this, k -> gorunumuAyarla(k, true));
         ses = new SesIzleyici(g -> { /* kedi, oynayan klip bitince tepki verir */ });
         hava = new HavaServisi(this::havaGuncelle);
+        efekt = new SesEfektleri(this, ses);
         yonetmen = new KediYonetmen(new KediYonetmen.Durum() {
             @Override public boolean karanlik() { return isik.karanlik(); }
             @Override public boolean gurultulu() { return ses.gurultulu(); }
@@ -253,7 +257,14 @@ public class MainActivity extends Activity {
         isik.durdur();
         ses.durdur();
         hava.durdur();
+        efekt.durdur();
         sahnedenCik(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        efekt.birak();
     }
 
     @Override
@@ -381,6 +392,7 @@ public class MainActivity extends Activity {
     // -------------------------------------------------------------- sahneler
 
     private void klipBasladi(Klip klip) {
+        efekt.klipBasladi(klip, isik.karanlik());
         if (klip == Klip.ORTAYA_YURUME) {
             sahneyeGir();
         } else if (klip.havaTepkisi()) {
@@ -483,16 +495,26 @@ public class MainActivity extends Activity {
                         Math.max(0, isik.sonLux()), IsikIzleyici.KARANLIK_LUX, IsikIzleyici.AYDINLIK_LUX));
                 float db = ses.sonDb();
                 sb.append(db < 0 ? "\nSes: ölçülmüyor (mikrofon izni?)"
-                        : String.format(Locale.getDefault(), "\nSes: ~%.0f dB (eşik %.0f)", db, SesIzleyici.ESIK_DB));
+                        : String.format(Locale.getDefault(), "\nSes: ~%.0f dB · oda tabanı %.0f · kulaklık > %.0f",
+                        db, ses.taban(), ses.taban() + SesIzleyici.TETIK_FARK_DB));
+                sb.append(efekt.acik() ? "\nSes efektleri: açık" : "\nSes efektleri: kapalı");
                 HavaServisi.Durum d = hava.son();
                 sb.append(d == null ? "\nHava: henüz alınamadı" : "\n" + d.yarinBaslik());
                 Toast.makeText(MainActivity.this, sb.toString(), Toast.LENGTH_LONG).show();
             }
         });
         kok.setOnTouchListener((v, ev) -> {
-            if (ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && ev.getPointerCount() == 3) {
+            int eylem = ev.getActionMasked();
+            if (eylem == MotionEvent.ACTION_DOWN) enCokParmak = 1;
+            enCokParmak = Math.max(enCokParmak, ev.getPointerCount());
+            if (eylem == MotionEvent.ACTION_POINTER_DOWN && ev.getPointerCount() == 3) {
                 yonetmen.havaSahnesiniOneAl();
                 Toast.makeText(this, "Hava sahnesi sıradaki klipten sonra", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            if (eylem == MotionEvent.ACTION_UP && enCokParmak == 2) {
+                efekt.acik(!efekt.acik());
+                Toast.makeText(this, efekt.acik() ? "Ses efektleri açık" : "Ses efektleri kapalı", Toast.LENGTH_SHORT).show();
                 return true;
             }
             boolean sonuc = algilayici.onTouchEvent(ev);

@@ -5,7 +5,7 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
 ## Neler yapar
 
 - **Gece:** Oda karardığında (≈1,5 lux altı) kedi uykuya dalar, ekran %5 parlaklığa iner, saat loş kehribara döner. Işık açılınca (≈4 lux üstü) kedi uyanır.
-- **Hava sahnesi (5 dakikada bir):** Saat küçülüp sol üst köşeye gider. Kedi ekranın ortasına yürür ve **yarının** Kozlu havasına göre tepki verir. Altta büyük yazıyla tahmin çıkar ("Yarın Kozlu'da yağmur var").
+- **Hava sahnesi (her dakika):** Saat küçülüp sol üst köşeye gider. Kedi ekranın ortasına yürür ve **yarının** Kozlu havasına göre tepki verir. Altta büyük yazıyla tahmin çıkar ("Yarın Kozlu'da yağmur var").
   | Yarın | Kedinin tepkisi |
   |---|---|
   | Gök gürültülü | İrkilip başını patileriyle örter, tek gözle bakar |
@@ -45,3 +45,17 @@ Elle: Android Studio → Build → Generate APKs.
 - Hava durumu: [Open-Meteo](https://open-meteo.com) (ücretsiz, anahtarsız)
 - LED saat fontu: DSEG7 Classic, SIL Open Font License (`lisanslar/DSEG-OFL.txt`)
 - Kedi animasyonları: Google Flow (Omni 1.2 Flash), ilk/son kare interpolasyonu
+
+## Ses efektleri (2.1)
+
+Kliplere kısa sesler eşlik eder; oda karanlıkken hiç ses çalmaz. **İki parmakla dokun:** efektleri aç/kapat.
+Uygulamanın kendi sesi çalarken gürültü ölçümü durur, böylece kedi kendi sesine kulaklık takmaz.
+
+- Kedi sesleri (miyav, mırlama): Kerzoven, [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow), CC0
+- Yağmur, gök gürültüsü, rüzgâr, vantilatör, sis, kelebek, fare, hapşırık: uygulama için sentezlendi
+
+## Gürültü algılama (2.1)
+
+Sabit desibel yerine odanın sessizlik seviyesi (taban) sürekli öğrenilir. Ses tabanın 10 dB üstüne
+1 sn çıkarsa kedi kulaklık takar, tabanın 5 dB üstünün altında 5 sn kalınca çıkarır.
+Hassasiyet: `SesIzleyici.TETIK_FARK_DB` (küçük = daha hassas).

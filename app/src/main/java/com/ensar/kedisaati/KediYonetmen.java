@@ -25,22 +25,23 @@ public class KediYonetmen {
         Klip havaTepkisi();
     }
 
-    static final long HAVA_SAHNESI_ARALIK_MS = 5 * 60_000L;
-    static final long ILK_HAVA_SAHNESI_MS = 60_000L;
-    private static final long VARYASYON_MIN_MS = 40_000;
-    private static final long VARYASYON_MAX_MS = 100_000;
+    static final long HAVA_SAHNESI_ARALIK_MS = 60_000L;      // her dakika
+    static final long ILK_HAVA_SAHNESI_MS = 20_000L;
+    private static final long VARYASYON_MIN_MS = 12_000;
+    private static final long VARYASYON_MAX_MS = 25_000;
     private static final int GECE_BASLANGIC_SAATI = 0;
     private static final int GECE_BITIS_SAATI = 6;
 
+    /** Sırayla döner: kelebek ve fare düzenli gelsin. */
     private static final Klip[] VARYASYONLAR = {
-            Klip.GOZ_KIRPMA, Klip.GOZ_KIRPMA, Klip.SAATE_BAKIS, Klip.KELEBEK, Klip.FARE
+            Klip.KELEBEK, Klip.GOZ_KIRPMA, Klip.FARE, Klip.SAATE_BAKIS
     };
+    private int varyasyonSirasi;
 
     private final Durum durum;
     private final Random rastgele = new Random();
     private long sonrakiVaryasyonZamani;
     private Klip sonrakiVaryasyon;
-    private Klip sonVaryasyon;
     private int sonDuyurulanSaat = -1;
     private long sonrakiHavaZamani;
     private boolean tepkiBekliyor;
@@ -111,13 +112,17 @@ public class KediYonetmen {
                 varyasyonPlanla(simdi);
                 break;
             case SAATE_BAKIS: {
+                if (klip == sonrakiVaryasyon) varyasyonSirasi++;
                 Calendar takvim = Calendar.getInstance();
                 if (takvim.get(Calendar.MINUTE) == 0) sonDuyurulanSaat = takvim.get(Calendar.HOUR_OF_DAY);
                 varyasyonPlanla(simdi);
                 break;
             }
-            case GOZ_KIRPMA: case KELEBEK: case FARE: case GECE_HUYSUZLUGU:
-            case UYANMA: case KULAKLIK_CIKAR:
+            case GOZ_KIRPMA: case KELEBEK: case FARE:
+                if (klip == sonrakiVaryasyon) varyasyonSirasi++;
+                varyasyonPlanla(simdi);
+                break;
+            case GECE_HUYSUZLUGU: case UYANMA: case KULAKLIK_CIKAR:
                 varyasyonPlanla(simdi);
                 break;
             case UYKUYA_GECIS:
@@ -132,11 +137,6 @@ public class KediYonetmen {
     private void varyasyonPlanla(long simdi) {
         sonrakiVaryasyonZamani = simdi + VARYASYON_MIN_MS
                 + (long) (rastgele.nextDouble() * (VARYASYON_MAX_MS - VARYASYON_MIN_MS));
-        Klip secim;
-        do {
-            secim = VARYASYONLAR[rastgele.nextInt(VARYASYONLAR.length)];
-        } while (secim == sonVaryasyon && (secim == Klip.KELEBEK || secim == Klip.FARE));
-        sonrakiVaryasyon = secim;
-        if (secim == Klip.KELEBEK || secim == Klip.FARE) sonVaryasyon = secim;
+        sonrakiVaryasyon = VARYASYONLAR[varyasyonSirasi % VARYASYONLAR.length];
     }
 }
