@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ensar.kedisaati'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.ensar.kedisaati'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Sabit imza: sonraki sürümler eskisinin üstüne kurulabilsin.
+    // Kişisel kullanım içindir; depo gizli tutulmalı.
+    signingConfigs {
+        kedi {
+            storeFile rootProject.file('keystore/kedisaati.jks')
+            storePassword 'kedisaati123'
+            keyAlias 'kedisaati'
+            keyPassword 'kedisaati123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.kedi
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.kedi
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Videolar sıkıştırılmadan paketlensin (MediaPlayer doğrudan okur).
+    androidResources {
+        noCompress 'mp4'
+    }
+}
