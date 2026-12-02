@@ -19,6 +19,14 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
 - **Gürültü:** Oda sesi ≈55 dB'yi 1,5 sn geçerse kedi sinirlenip kulaklık takar; 10 sn sessizlik olunca çıkarır. Ses kaydedilmez, sadece seviye ölçülür.
 - **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
+## Ayarlar
+
+Sol üstteki dişli simgesine dokun:
+- **Ses (desibel):** kedi, ses odanın sessizlik seviyesinin kaç dB üstüne çıkınca kulaklık taksın (5–35, varsayılan 15).
+- **Işık seviyesi:** oda kaç lux'un altına inince kedi uyusun (0–30, varsayılan 1,5). Uyanma eşiği otomatik biraz yukarıdadır.
+
+Panelde anlık ses ve ışık ölçümü görünür; ayarlar kaydedilir.
+
 ## Test jestleri
 
 - **Çift dokun:** ışık modu → zorla karanlık → zorla aydınlık → otomatik

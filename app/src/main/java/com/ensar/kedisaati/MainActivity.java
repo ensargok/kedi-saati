@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private IsikIzleyici isik;
     private SesIzleyici ses;
     private HavaServisi hava;
+    private android.widget.ImageView ayarDugmesi;
     private int enCokParmak;
 
     private SimpleDateFormat saatBicimi, tarihBicimi;
@@ -106,6 +107,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Ayarlar.yukle(this);
         led = getResources().getFont(R.font.dseg7_bold);
         Typeface ince = Typeface.create("sans-serif-light", Typeface.NORMAL);
         Typeface orta = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -199,6 +201,15 @@ public class MainActivity extends Activity {
         sagBlok.addView(sicaklikAlt, new LinearLayout.LayoutParams(-1, -2));
         sagBlok.setAlpha(0f);
         kok.addView(sagBlok, new FrameLayout.LayoutParams(0, 0));
+
+        // --- ayar simgesi (sol üst) ---
+        ayarDugmesi = new android.widget.ImageView(this);
+        ayarDugmesi.setImageResource(R.drawable.ic_ayar);
+        ayarDugmesi.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        ayarDugmesi.setAlpha(0.45f);
+        ayarDugmesi.setContentDescription("Ayarlar");
+        ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik, this::tamEkran));
+        kok.addView(ayarDugmesi, new FrameLayout.LayoutParams(0, 0));
 
         kok.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
             if (r - l != or - ol || bt - t != ob - ot) yerlestir(r - l, bt - t);
@@ -355,6 +366,15 @@ public class MainActivity extends Activity {
         klp.topMargin = vy + Math.round(vh * 0.05f);
         koseBlok.setLayoutParams(klp);
 
+        // Ayar simgesi: sol üst köşe, rahat dokunulacak boyutta
+        int ayarBoyu = Math.max(Math.round(48 * getResources().getDisplayMetrics().density), Math.round(vh * 0.075f));
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(ayarBoyu, ayarBoyu);
+        glp.leftMargin = Math.round(vh * 0.025f);
+        glp.topMargin = vy + Math.round(vh * 0.025f);
+        ayarDugmesi.setLayoutParams(glp);
+        int ic = Math.round(ayarBoyu * 0.2f);
+        ayarDugmesi.setPadding(ic, ic, ic, ic);
+
         // Hava sahnesi: kedi ortadayken (video genişliğinin %60'ı) solunda ve sağında
         float kediX = vw * 0.60f, kediYari = vw * 0.20f, kenar = W * 0.03f;
         int solX = Math.round(kenar);
@@ -466,6 +486,7 @@ public class MainActivity extends Activity {
         anaBlok.animate().translationX(hedefX - merkezX).translationY(hedefY - merkezY)
                 .scaleX(0.3f).scaleY(0.3f).alpha(0f).setStartDelay(0).setDuration(1200).start();
         koseBlok.animate().alpha(1f).setStartDelay(900).setDuration(600).start();
+        ayarDugmesi.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
     }
 
     private void sahnedenCik(boolean animasyonlu) {
@@ -475,6 +496,7 @@ public class MainActivity extends Activity {
         mesajBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
         sagBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
         koseBlok.animate().alpha(0f).setStartDelay(animasyonlu ? 2500 : 0).setDuration(sure / 2).start();
+        ayarDugmesi.animate().alpha(renkOrani > 0.5f ? 0.2f : 0.45f).setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
         anaBlok.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).alpha(1f)
                 .setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
     }
@@ -512,6 +534,7 @@ public class MainActivity extends Activity {
         tarihYazi.setAlpha(0.8f);
         yarinYazi.setAlpha(0.75f);
         havaIkonu.renk(yaziRenk);
+        if (!sahnede && ayarDugmesi.animate() != null) ayarDugmesi.setAlpha(oran > 0.5f ? 0.2f : 0.45f);
         ayirici.setBackgroundColor(Color.argb(46, Color.red(yaziRenk), Color.green(yaziRenk), Color.blue(yaziRenk)));
     }
 
