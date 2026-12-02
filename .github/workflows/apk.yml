@@ -9,24 +9,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - uses: android-actions/setup-android@v3
-
+      # GitHub'ın Ubuntu sunucusunda Java 17 ve Android SDK hazır kurulu.
       - name: APK derle
         run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          java -version
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
 
       - name: Yeniden adlandır
         run: cp app/build/outputs/apk/release/app-release.apk KediSaati.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: KediSaati-apk
           path: KediSaati.apk
