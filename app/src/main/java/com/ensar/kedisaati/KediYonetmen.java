@@ -122,7 +122,12 @@ public class KediYonetmen {
                 if (klip == sonrakiVaryasyon) varyasyonSirasi++;
                 varyasyonPlanla(simdi);
                 break;
-            case GECE_HUYSUZLUGU: case UYANMA: case KULAKLIK_CIKAR:
+            case UYANMA:
+                // Uyandıktan sonra hava bildirimi hemen gelmesin.
+                sonrakiHavaZamani = simdi + HAVA_SAHNESI_ARALIK_MS;
+                varyasyonPlanla(simdi);
+                break;
+            case GECE_HUYSUZLUGU: case KULAKLIK_CIKAR:
                 varyasyonPlanla(simdi);
                 break;
             case UYKUYA_GECIS:

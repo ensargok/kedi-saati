@@ -16,13 +16,13 @@ import android.util.Log;
  * kendi sessizlik seviyesi (taban) sürekli öğrenilir:
  *  - Ses tabanın TETIK_FARK_DB üstüne çıkıp GURULTU_SURESI_MS kalırsa → gürültü.
  *  - Ses tabanın SAKIN_FARK_DB üstünün altına inip SESSIZLIK_SURESI_MS kalırsa → sessiz.
- * Uygulamanın kendi ses efektleri çalarken ölçüm durdurulur ({@link #sustur}).
+ * Gerekirse ölçüm geçici olarak durdurulabilir ({@link #sustur}).
  */
 public class SesIzleyici {
 
     public interface Dinleyici { void gurultuDegisti(boolean gurultulu); }
 
-    static float TETIK_FARK_DB = 10f;          // tabanın bu kadar üstü = gürültü (düşük = daha hassas)
+    static float TETIK_FARK_DB = 15f;          // tabanın bu kadar üstü = gürültü (düşük = daha hassas)
     static final float SAKIN_FARK_DB = 5f;
     static final float KALIBRASYON = 90f;      // dBFS + bu ≈ dB (gösterim için)
     static final long GURULTU_SURESI_MS = 1000;
