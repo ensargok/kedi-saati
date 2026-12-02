@@ -1,0 +1,27 @@
+name: Sesleri indir
+
+# CC0 kedi sesleri (Kerzoven, OpenGameArt: https://opengameart.org/content/cat-purr-meow)
+# indirilip "sesler" dalına konur; incelendikten sonra projeye eklenir.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: İndir ve sesler dalına koy
+        run: |
+          mkdir /tmp/s && cd /tmp/s
+          for f in cat_purrsleepy_loop cat_purractive_loop cat_mewfood cat_mewpurr cat_mewpurr2 cat_softmew; do
+            curl -fsSL -o "$f.wav" "https://opengameart.org/sites/default/files/$f.wav"
+          done
+          ls -la
+          git init -q -b sesler
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add *.wav
+          git commit -qm "CC0 kedi sesleri (Kerzoven, OpenGameArt)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" sesler
