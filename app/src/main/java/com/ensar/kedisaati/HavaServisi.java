@@ -76,6 +76,36 @@ public class HavaServisi {
             }
         }
 
+        /** Kedinin solunda büyük yazılacak tek kelimelik durum. */
+        public String yarinKisaBaslik() {
+            switch (tepki()) {
+                case HAVA_GOK_GURULTULU: return "Fırtınalı";
+                case HAVA_KARLI: return "Karlı";
+                case HAVA_YAGMURLU: return yarinTur() == Tur.CISELEME ? "Çiseleme" : "Yağmurlu";
+                case HAVA_SISLI: return "Sisli";
+                case HAVA_RUZGARLI: return "Rüzgârlı";
+                case HAVA_SOGUK: return "Soğuk";
+                case HAVA_COK_SICAK: return "Çok sıcak";
+                default:
+                    Tur t = yarinTur();
+                    return t == Tur.BULUTLU ? "Bulutlu" : t == Tur.PARCALI ? "Parçalı bulutlu" : "Güneşli";
+            }
+        }
+
+        /** Kedinin solunda, büyük yazının altındaki kısa not. */
+        public String yarinNot() {
+            switch (tepki()) {
+                case HAVA_GOK_GURULTULU: return "Dışarıda uzun kalma";
+                case HAVA_KARLI: return "Kalın giyin";
+                case HAVA_YAGMURLU: return "Şemsiyeni unutma";
+                case HAVA_SISLI: return "Görüş az, dikkatli ol";
+                case HAVA_RUZGARLI: return String.format(Locale.getDefault(), "Rüzgâr %d km/s", Math.round(yarinRuzgar));
+                case HAVA_SOGUK: return "Sıkı giyin";
+                case HAVA_COK_SICAK: return "Bol su iç";
+                default: return "Keyifli bir gün";
+            }
+        }
+
         public String yarinAlt() {
             String derece = String.format(Locale.getDefault(), "%d° / %d°",
                     Math.round(yarinMax), Math.round(yarinMin));

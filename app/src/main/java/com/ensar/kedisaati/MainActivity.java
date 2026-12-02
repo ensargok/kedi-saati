@@ -72,8 +72,11 @@ public class MainActivity extends Activity {
     private TextView koseHayalet, koseSaat, koseHava;
 
     // Hava sahnesi yazısı
-    private LinearLayout mesajBlok;
-    private TextView mesajBaslik, mesajAlt;
+    // Hava sahnesi: kedinin solunda durum, sağında sıcaklık
+    private LinearLayout mesajBlok, sagBlok;
+    private TextView mesajUst, mesajBaslik, mesajAlt, sicaklikBuyuk, sicaklikAlt;
+    private float solGenislik, sagGenislik, sahneVh;
+    private Typeface ortaYazi;
 
     private Typeface led;
     private VideoMotoru motor;
@@ -168,19 +171,36 @@ public class MainActivity extends Activity {
         koseBlok.setAlpha(0f);
         kok.addView(koseBlok, new FrameLayout.LayoutParams(-2, -2));
 
-        // --- hava sahnesi mesajı ---
+        // --- hava sahnesi: solda durum, sağda sıcaklık ---
+        ortaYazi = orta;
         mesajBlok = new LinearLayout(this);
         mesajBlok.setOrientation(LinearLayout.VERTICAL);
-        mesajBlok.setGravity(Gravity.CENTER_HORIZONTAL);
+        mesajBlok.setGravity(Gravity.CENTER);
+        mesajUst = yazi(ince);
+        mesajUst.setGravity(Gravity.CENTER);
         mesajBaslik = yazi(orta);
         mesajBaslik.setTextColor(Color.WHITE);
         mesajBaslik.setGravity(Gravity.CENTER);
         mesajAlt = yazi(ince);
         mesajAlt.setGravity(Gravity.CENTER);
+        mesajAlt.setMaxLines(2);
+        mesajBlok.addView(mesajUst, new LinearLayout.LayoutParams(-1, -2));
         mesajBlok.addView(mesajBaslik, new LinearLayout.LayoutParams(-1, -2));
         mesajBlok.addView(mesajAlt, new LinearLayout.LayoutParams(-1, -2));
         mesajBlok.setAlpha(0f);
-        kok.addView(mesajBlok, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        kok.addView(mesajBlok, new FrameLayout.LayoutParams(0, 0));
+
+        sagBlok = new LinearLayout(this);
+        sagBlok.setOrientation(LinearLayout.VERTICAL);
+        sagBlok.setGravity(Gravity.CENTER);
+        sicaklikBuyuk = ledYazi("--°");
+        sicaklikBuyuk.setGravity(Gravity.CENTER);
+        sicaklikAlt = yazi(ince);
+        sicaklikAlt.setGravity(Gravity.CENTER);
+        sagBlok.addView(sicaklikBuyuk, new LinearLayout.LayoutParams(-1, -2));
+        sagBlok.addView(sicaklikAlt, new LinearLayout.LayoutParams(-1, -2));
+        sagBlok.setAlpha(0f);
+        kok.addView(sagBlok, new FrameLayout.LayoutParams(0, 0));
 
         kok.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
             if (r - l != or - ol || bt - t != ob - ot) yerlestir(r - l, bt - t);
@@ -345,13 +365,28 @@ public class MainActivity extends Activity {
         klp.topMargin = vy + Math.round(vh * 0.05f);
         koseBlok.setLayoutParams(klp);
 
-        // Sahne mesajı: büyük, ekranın altında ortada
-        mesajBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.085f);
-        mesajAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.048f);
-        mesajAlt.setPadding(0, Math.round(vh * 0.015f), 0, 0);
-        FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        mlp.bottomMargin = (H - (vy + vh)) + Math.round(vh * 0.05f);
-        mesajBlok.setLayoutParams(mlp);
+        // Hava sahnesi: kedi ortadayken (video genişliğinin %60'ı) solunda ve sağında
+        float kediX = vw * 0.60f, kediYari = vw * 0.20f, kenar = W * 0.03f;
+        int solX = Math.round(kenar);
+        solGenislik = Math.max(1, kediX - kediYari - kenar);
+        int sagX = Math.round(kediX + kediYari);
+        sagGenislik = Math.max(1, W - kenar - sagX);
+        sahneVh = vh;
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Math.round(solGenislik), vh);
+        slp.leftMargin = solX;
+        slp.topMargin = vy;
+        mesajBlok.setLayoutParams(slp);
+        mesajBlok.setPadding(0, Math.round(vh * 0.10f), 0, 0);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(Math.round(sagGenislik), vh);
+        rlp.leftMargin = sagX;
+        rlp.topMargin = vy;
+        sagBlok.setLayoutParams(rlp);
+        sagBlok.setPadding(0, Math.round(vh * 0.10f), 0, 0);
+        mesajUst.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.07f);
+        mesajAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.045f);
+        mesajAlt.setPadding(0, Math.round(vh * 0.02f), 0, 0);
+        sicaklikAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.045f);
+        sicaklikAlt.setPadding(0, Math.round(vh * 0.025f), 0, 0);
 
         renkOraniUygula(renkOrani);
     }
@@ -397,16 +432,38 @@ public class MainActivity extends Activity {
             sahneyeGir();
         } else if (klip.havaTepkisi()) {
             HavaServisi.Durum d = hava.son();
-            if (d != null) {
-                mesajBaslik.setText(d.yarinBaslik());
-                mesajAlt.setText(d.yarinAlt());
-            }
+            if (d != null) sahneYazilari(d);
             mesajBlok.animate().alpha(1f).setStartDelay(300).setDuration(700).start();
+            sagBlok.animate().alpha(1f).setStartDelay(600).setDuration(700).start();
         } else if (klip == Klip.YERINE_DONUS) {
             sahnedenCik(true);
         } else if (sahnede && klip.baslangic == Klip.Poz.OTURMA) {
             sahnedenCik(true); // güvenlik: sahne bir şekilde yarıda kaldıysa
         }
+    }
+
+    /** Kedinin solu: "Yarın / Yağmurlu / not"; sağı: büyük sıcaklık. Yazılar alana sığacak kadar büyük. */
+    private void sahneYazilari(HavaServisi.Durum d) {
+        String baslik = d.yarinKisaBaslik();
+        mesajUst.setText("Yarın " + HavaServisi.YER + "'da");
+        mesajBaslik.setText(baslik);
+        mesajAlt.setText(d.yarinNot());
+        Paint p = new Paint();
+        p.setTypeface(ortaYazi);
+        p.setTextSize(100);
+        String enUzun = baslik;
+        for (String k : baslik.split(" ")) if (p.measureText(k) > p.measureText(enUzun)) enUzun = k;
+        boolean ikiSatir = p.measureText(baslik) * (sahneVh * 0.17f / 100f) > solGenislik * 0.95f && baslik.contains(" ");
+        mesajBaslik.setMaxLines(ikiSatir ? 2 : 1);
+        mesajBaslik.setText(ikiSatir ? baslik.replace(" ", "\n") : baslik);
+        float olcu = p.measureText(ikiSatir ? enUzun : baslik);
+        mesajBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(sahneVh * 0.17f, 100f * solGenislik * 0.95f / Math.max(1, olcu)));
+        mesajBaslik.setLineSpacing(0, 0.95f);
+
+        String derece = Math.round(d.yarinMax) + "°";
+        sicaklikBuyuk.setText(derece);
+        sicaklikBuyuk.setTextSize(TypedValue.COMPLEX_UNIT_PX, ledBoyu("88°", sagGenislik * 0.9f, sahneVh * 0.24f));
+        sicaklikAlt.setText("en düşük " + Math.round(d.yarinMin) + "°");
     }
 
     private void sahneyeGir() {
@@ -427,6 +484,7 @@ public class MainActivity extends Activity {
         sahnede = false;
         long sure = animasyonlu ? 1000 : 0;
         mesajBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
+        sagBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
         koseBlok.animate().alpha(0f).setStartDelay(animasyonlu ? 2500 : 0).setDuration(sure / 2).start();
         anaBlok.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).alpha(1f)
                 .setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
@@ -455,13 +513,13 @@ public class MainActivity extends Activity {
         int hayalet = Color.argb(18, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
         int parilti = Color.argb(oran > 0.5f ? 60 : 140, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
 
-        for (TextView t : new TextView[]{saatYazi, koseSaat, dereceYazi}) {
+        for (TextView t : new TextView[]{saatYazi, koseSaat, dereceYazi, sicaklikBuyuk}) {
             t.setTextColor(ledRenk);
             t.setShadowLayer(Math.max(4f, t.getTextSize() * 0.07f), 0, 0, parilti);
         }
         saatHayalet.setTextColor(hayalet);
         koseHayalet.setTextColor(hayalet);
-        for (TextView t : new TextView[]{tarihYazi, havaYazi, yarinYazi, koseHava, mesajAlt}) t.setTextColor(yaziRenk);
+        for (TextView t : new TextView[]{tarihYazi, havaYazi, yarinYazi, koseHava, mesajAlt, mesajUst, sicaklikAlt}) t.setTextColor(yaziRenk);
         tarihYazi.setAlpha(0.8f);
         yarinYazi.setAlpha(0.75f);
         havaIkonu.renk(yaziRenk);
