@@ -1,9 +1,12 @@
 package com.ensar.kedisaati;
 
+import android.Manifest;
 import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,6 +19,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -30,37 +34,59 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Kedi Saati: solda canlı kedi, sağda dijital saat.
- * Oda kararınca kedi uyur, ekran kısılır; ışık açılınca uyanır.
+ * Kedi Saati: solda canlı kedi, sağda büyük LED saat ve Kozlu hava durumu.
  *
- * Test için: ekrana çift dokun → ışık modu değişir (otomatik / zorla karanlık /
- * zorla aydınlık). Uzun bas → ışık sensörünün okuduğu değeri gösterir.
+ * - Oda kararınca kedi uyur, ekran kısılır.
+ * - 5 dakikada bir hava sahnesi: saat küçülüp sol üste gider, kedi ortaya yürür,
+ *   yarının havasına göre tepki verir, altta büyük yazıyla tahmin görünür.
+ * - Oda gürültülü olursa kedi sinirlenip kulaklık takar.
+ *
+ * Test jestleri: çift dokun → ışık modu (otomatik / karanlık / aydınlık),
+ * uzun bas → sensör değerleri, üç parmakla dokun → hava sahnesini hemen başlat.
  */
 public class MainActivity extends Activity {
 
-    // Görünüm ayarları — istersen değiştir.
-    private static final int GUNDUZ_RENK = Color.rgb(0xEC, 0xE6, 0xDA);   // sıcak beyaz
-    private static final int GECE_RENK = Color.rgb(0x7A, 0x5A, 0x30);     // loş kehribar
-    private static final float GECE_PARLAKLIK = 0.05f;   // 0..1, karanlıkta ekran parlaklığı
-    private static final float SAAT_ALANI_BASLANGIC = 0.47f; // video genişliğinin yüzdesi
+    // Görünüm ayarları
+    private static final int LED_GUNDUZ = Color.rgb(0xFF, 0xB5, 0x4A);
+    private static final int LED_GECE = Color.rgb(0x8A, 0x4A, 0x1E);
+    private static final int YAZI_GUNDUZ = Color.rgb(0xE9, 0xDC, 0xC6);
+    private static final int YAZI_GECE = Color.rgb(0x6B, 0x5A, 0x45);
+    private static final float GECE_PARLAKLIK = 0.05f;
+    private static final float SAAT_ALANI_BASLANGIC = 0.47f;
+    private static final int MIKROFON_IZNI = 7;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout kok;
     private FrameLayout videoKap;
-    private LinearLayout saatKutusu;
-    private TextView saatYazi;
-    private TextView tarihYazi;
 
+    // Büyük saat bloğu
+    private LinearLayout anaBlok;
+    private TextView saatHayalet, saatYazi, tarihYazi, dereceYazi, havaYazi, yarinYazi;
+    private HavaIkonu havaIkonu;
+    private View ayirici;
+
+    // Köşe saat (hava sahnesinde)
+    private LinearLayout koseBlok;
+    private TextView koseHayalet, koseSaat, koseHava;
+
+    // Hava sahnesi yazısı
+    private LinearLayout mesajBlok;
+    private TextView mesajBaslik, mesajAlt;
+
+    private Typeface led;
     private VideoMotoru motor;
     private KediYonetmen yonetmen;
     private IsikIzleyici isik;
+    private SesIzleyici ses;
+    private HavaServisi hava;
 
-    private SimpleDateFormat saatBicimi;
-    private SimpleDateFormat tarihBicimi;
+    private SimpleDateFormat saatBicimi, tarihBicimi;
     private String sonSaatMetni = "";
-    private int simdikiRenk = GUNDUZ_RENK;
+    private float renkOrani = 0f; // 0 gündüz, 1 gece
     private ValueAnimator renkAnimasyonu;
+    private boolean sahnede;
+    private int ekranW, ekranH;
 
     private final Runnable saatTik = new Runnable() {
         @Override public void run() {
@@ -70,13 +96,15 @@ public class MainActivity extends Activity {
         }
     };
 
-    private final Runnable motoruBaslat = () -> motor.baslat(yonetmen.ilkKlip(isik.karanlik()));
+    private final Runnable motoruBaslat = () -> motor.baslat(yonetmen.ilkKlip());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Window w = getWindow();
-        w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        led = getResources().getFont(R.font.dseg7_bold);
+        Typeface ince = Typeface.create("sans-serif-light", Typeface.NORMAL);
+        Typeface orta = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
         kok = new FrameLayout(this);
         kok.setBackgroundColor(Color.BLACK);
@@ -88,47 +116,110 @@ public class MainActivity extends Activity {
         videoKap.addView(b, new FrameLayout.LayoutParams(-1, -1));
         kok.addView(videoKap, new FrameLayout.LayoutParams(0, 0));
 
-        saatKutusu = new LinearLayout(this);
-        saatKutusu.setOrientation(LinearLayout.VERTICAL);
-        saatKutusu.setGravity(Gravity.CENTER);
+        // --- büyük saat bloğu ---
+        anaBlok = new LinearLayout(this);
+        anaBlok.setOrientation(LinearLayout.VERTICAL);
+        anaBlok.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        Typeface ince = Typeface.create("sans-serif-thin", Typeface.NORMAL);
-        Typeface hafif = Typeface.create("sans-serif-light", Typeface.NORMAL);
+        FrameLayout saatCerceve = new FrameLayout(this);
+        saatHayalet = ledYazi("88:88");
+        saatYazi = ledYazi("--:--");
+        saatCerceve.addView(saatHayalet, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        saatCerceve.addView(saatYazi, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        anaBlok.addView(saatCerceve, new LinearLayout.LayoutParams(-2, -2));
 
-        saatYazi = new TextView(this);
-        saatYazi.setTypeface(ince);
-        saatYazi.setGravity(Gravity.CENTER);
-        saatYazi.setMaxLines(1);
-        saatYazi.setIncludeFontPadding(false);
-        saatYazi.setFontFeatureSettings("tnum");
-        saatYazi.setLetterSpacing(-0.02f);
+        tarihYazi = yazi(ince);
+        anaBlok.addView(tarihYazi, new LinearLayout.LayoutParams(-2, -2));
 
-        tarihYazi = new TextView(this);
-        tarihYazi.setTypeface(hafif);
-        tarihYazi.setGravity(Gravity.CENTER);
-        tarihYazi.setMaxLines(1);
-        tarihYazi.setLetterSpacing(0.04f);
+        LinearLayout havaSatiri = new LinearLayout(this);
+        havaSatiri.setOrientation(LinearLayout.HORIZONTAL);
+        havaSatiri.setGravity(Gravity.CENTER_VERTICAL);
+        havaIkonu = new HavaIkonu(this);
+        dereceYazi = ledYazi("--°");
+        ayirici = new View(this);
+        havaYazi = yazi(ince);
+        havaYazi.setMaxLines(2);
+        havaSatiri.addView(havaIkonu);
+        havaSatiri.addView(dereceYazi);
+        havaSatiri.addView(ayirici);
+        havaSatiri.addView(havaYazi);
+        anaBlok.addView(havaSatiri, new LinearLayout.LayoutParams(-2, -2));
 
-        saatKutusu.addView(saatYazi);
-        saatKutusu.addView(tarihYazi);
-        kok.addView(saatKutusu, new FrameLayout.LayoutParams(0, 0));
+        yarinYazi = yazi(ince);
+        anaBlok.addView(yarinYazi, new LinearLayout.LayoutParams(-2, -2));
+        kok.addView(anaBlok, new FrameLayout.LayoutParams(-2, -2));
+
+        // --- köşe saat ---
+        koseBlok = new LinearLayout(this);
+        koseBlok.setOrientation(LinearLayout.HORIZONTAL);
+        koseBlok.setGravity(Gravity.BOTTOM);
+        FrameLayout koseCerceve = new FrameLayout(this);
+        koseHayalet = ledYazi("88:88");
+        koseSaat = ledYazi("--:--");
+        koseCerceve.addView(koseHayalet, new FrameLayout.LayoutParams(-2, -2));
+        koseCerceve.addView(koseSaat, new FrameLayout.LayoutParams(-2, -2));
+        koseBlok.addView(koseCerceve);
+        koseHava = yazi(ince);
+        koseHava.setMaxLines(2);
+        koseBlok.addView(koseHava);
+        koseBlok.setAlpha(0f);
+        kok.addView(koseBlok, new FrameLayout.LayoutParams(-2, -2));
+
+        // --- hava sahnesi mesajı ---
+        mesajBlok = new LinearLayout(this);
+        mesajBlok.setOrientation(LinearLayout.VERTICAL);
+        mesajBlok.setGravity(Gravity.CENTER_HORIZONTAL);
+        mesajBaslik = yazi(orta);
+        mesajBaslik.setTextColor(Color.WHITE);
+        mesajBaslik.setGravity(Gravity.CENTER);
+        mesajAlt = yazi(ince);
+        mesajAlt.setGravity(Gravity.CENTER);
+        mesajBlok.addView(mesajBaslik, new LinearLayout.LayoutParams(-1, -2));
+        mesajBlok.addView(mesajAlt, new LinearLayout.LayoutParams(-1, -2));
+        mesajBlok.setAlpha(0f);
+        kok.addView(mesajBlok, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         kok.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
             if (r - l != or - ol || bt - t != ob - ot) yerlestir(r - l, bt - t);
         });
-
         setContentView(kok);
 
-        yonetmen = new KediYonetmen();
-        isik = new IsikIzleyici(this, this::karanlikDegisti);
+        isik = new IsikIzleyici(this, k -> gorunumuAyarla(k, true));
+        ses = new SesIzleyici(g -> { /* kedi, oynayan klip bitince tepki verir */ });
+        hava = new HavaServisi(this::havaGuncelle);
+        yonetmen = new KediYonetmen(new KediYonetmen.Durum() {
+            @Override public boolean karanlik() { return isik.karanlik(); }
+            @Override public boolean gurultulu() { return ses.gurultulu(); }
+            @Override public Klip havaTepkisi() {
+                HavaServisi.Durum d = hava.son();
+                return d != null ? d.tepki() : null;
+            }
+        });
         motor = new VideoMotoru(this, a, b, new VideoMotoru.Secici() {
-            @Override public Klip siradaki(Klip simdiki) { return yonetmen.siradaki(simdiki, isik.karanlik()); }
-            @Override public void basladi(Klip klip) { yonetmen.basladi(klip); }
-            @Override public Klip hatadanSonra() { return yonetmen.ilkKlip(isik.karanlik()); }
+            @Override public Klip siradaki(Klip simdiki) { return yonetmen.siradaki(simdiki); }
+            @Override public void basladi(Klip klip) { yonetmen.basladi(klip); klipBasladi(klip); }
+            @Override public Klip hatadanSonra() { return yonetmen.guvenliKlip(); }
         });
 
         jestleriKur();
-        renkUygula(GUNDUZ_RENK);
+        renkOraniUygula(0f);
+    }
+
+    private TextView ledYazi(String metin) {
+        TextView t = new TextView(this);
+        t.setTypeface(led);
+        t.setText(metin);
+        t.setIncludeFontPadding(false);
+        t.setMaxLines(1);
+        return t;
+    }
+
+    private TextView yazi(Typeface tf) {
+        TextView t = new TextView(this);
+        t.setTypeface(tf);
+        t.setIncludeFontPadding(false);
+        t.setMaxLines(1);
+        return t;
     }
 
     @Override
@@ -136,14 +227,20 @@ public class MainActivity extends Activity {
         super.onResume();
         tamEkran();
         Locale yerel = Locale.getDefault();
-        saatBicimi = new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm", yerel);
+        saatBicimi = new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "HH:mm" : "hh:mm", yerel);
         tarihBicimi = new SimpleDateFormat("EEEE, d MMMM", yerel);
         sonSaatMetni = "";
         handler.post(saatTik);
 
         isik.baslat();
+        hava.baslat();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            ses.baslat();
+        } else {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIKROFON_IZNI);
+        }
         gorunumuAyarla(isik.karanlik(), false);
-        // İlk sensör okumasının gelmesi için kısa bekle, sonra doğru pozdan başla.
+        if (hava.son() != null) havaGuncelle(hava.son());
         handler.postDelayed(motoruBaslat, 400);
     }
 
@@ -154,6 +251,19 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(motoruBaslat);
         motor.durdur();
         isik.durdur();
+        ses.durdur();
+        hava.durdur();
+        sahnedenCik(false);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int kod, String[] izinler, int[] sonuclar) {
+        super.onRequestPermissionsResult(kod, izinler, sonuclar);
+        if (kod == MIKROFON_IZNI && sonuclar.length > 0 && sonuclar[0] == PackageManager.PERMISSION_GRANTED) {
+            ses.baslat();
+        } else if (kod == MIKROFON_IZNI) {
+            Toast.makeText(this, "Mikrofon izni yok: gürültü tepkisi kapalı", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -166,45 +276,83 @@ public class MainActivity extends Activity {
 
     private void yerlestir(int W, int H) {
         if (W <= 0 || H <= 0) return;
-        int vw, vh, vx, vy;
+        ekranW = W;
+        ekranH = H;
+        int vw, vh, vy;
         if ((long) W * 9 >= (long) H * 16) {
-            // Ekran 16:9'dan geniş: video yüksekliğe sığar, sola yaslanır; sağ taraf saate kalır.
-            vh = H;
-            vw = Math.round(H * 16f / 9f);
-            vx = 0;
-            vy = 0;
+            vh = H; vw = Math.round(H * 16f / 9f); vy = 0;
         } else {
-            // Ekran daha dar (tablet): video genişliğe sığar, dikeyde ortalanır.
-            vw = W;
-            vh = Math.round(W * 9f / 16f);
-            vx = 0;
-            vy = (H - vh) / 2;
+            vw = W; vh = Math.round(W * 9f / 16f); vy = (H - vh) / 2;
         }
         FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(vw, vh);
-        vlp.leftMargin = vx;
         vlp.topMargin = vy;
         videoKap.setLayoutParams(vlp);
 
-        int sol = vx + Math.round(vw * SAAT_ALANI_BASLANGIC);
+        // Büyük saat: kedinin sağındaki alanı doldursun.
+        int sol = Math.round(vw * SAAT_ALANI_BASLANGIC);
         int sagBosluk = Math.round(W * 0.04f);
         int genislik = Math.max(1, W - sagBosluk - sol);
+        float saatBoyu = ledBoyu("88:88", genislik * 0.96f, vh * 0.30f);
+        for (TextView t : new TextView[]{saatHayalet, saatYazi}) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, saatBoyu);
+        saatYazi.setLetterSpacing(0.02f);
+        saatHayalet.setLetterSpacing(0.02f);
 
-        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(genislik, vh);
-        slp.leftMargin = sol;
-        slp.topMargin = vy;
-        saatKutusu.setLayoutParams(slp);
-        // Saat bloğunun ortası, kedinin gövde ortasıyla (video yüksekliğinin ~%55'i) hizalı.
-        saatKutusu.setPadding(0, Math.round(vh * 0.10f), 0, 0);
-
-        int saatYukseklik = Math.round(vh * 0.30f);
-        saatYazi.setLayoutParams(new LinearLayout.LayoutParams(genislik, saatYukseklik));
-        saatYazi.setAutoSizeTextTypeUniformWithConfiguration(
-                12, Math.max(13, Math.round(vh * 0.30f)), 1, TypedValue.COMPLEX_UNIT_PX);
-
-        tarihYazi.setLayoutParams(new LinearLayout.LayoutParams(genislik, LinearLayout.LayoutParams.WRAP_CONTENT));
         tarihYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.05f);
-        tarihYazi.setPadding(0, Math.round(vh * 0.01f), 0, 0);
-        renkUygula(simdikiRenk);
+        tarihYazi.setPadding(0, Math.round(vh * 0.03f), 0, 0);
+
+        float havaBoyu = vh * 0.042f;
+        dereceYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.10f);
+        havaYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, havaBoyu);
+        havaYazi.setLineSpacing(0, 1.15f);
+        int ikon = Math.round(vh * 0.12f);
+        havaIkonu.setLayoutParams(new LinearLayout.LayoutParams(ikon, ikon));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+        dlp.leftMargin = Math.round(vh * 0.02f);
+        dereceYazi.setLayoutParams(dlp);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Math.max(2, Math.round(vh * 0.002f)), Math.round(vh * 0.10f));
+        alp.leftMargin = alp.rightMargin = Math.round(vh * 0.03f);
+        ayirici.setLayoutParams(alp);
+        ((LinearLayout) havaIkonu.getParent()).setPadding(0, Math.round(vh * 0.04f), 0, 0);
+        yarinYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.038f);
+        yarinYazi.setPadding(0, Math.round(vh * 0.025f), 0, 0);
+
+        FrameLayout.LayoutParams alp2 = new FrameLayout.LayoutParams(genislik, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp2.leftMargin = sol;
+        alp2.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+        alp2.topMargin = Math.round(vh * 0.04f);
+        anaBlok.setLayoutParams(alp2);
+
+        // Köşe saat
+        float koseBoyu = vh * 0.11f;
+        koseHayalet.setTextSize(TypedValue.COMPLEX_UNIT_PX, koseBoyu);
+        koseSaat.setTextSize(TypedValue.COMPLEX_UNIT_PX, koseBoyu);
+        koseHava.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.032f);
+        koseHava.setLineSpacing(0, 1.15f);
+        koseHava.setPadding(Math.round(vh * 0.025f), 0, 0, Math.round(vh * 0.005f));
+        FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams(-2, -2);
+        klp.leftMargin = Math.round(vh * 0.06f);
+        klp.topMargin = vy + Math.round(vh * 0.05f);
+        koseBlok.setLayoutParams(klp);
+
+        // Sahne mesajı: büyük, ekranın altında ortada
+        mesajBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.085f);
+        mesajAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.048f);
+        mesajAlt.setPadding(0, Math.round(vh * 0.015f), 0, 0);
+        FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        mlp.bottomMargin = (H - (vy + vh)) + Math.round(vh * 0.05f);
+        mesajBlok.setLayoutParams(mlp);
+
+        renkOraniUygula(renkOrani);
+    }
+
+    /** LED fontunda metin verilen genişliğe sığacak en büyük boyut (üst sınırla). */
+    private float ledBoyu(String metin, float genislik, float ustSinir) {
+        Paint p = new Paint();
+        p.setTypeface(led);
+        p.setTextSize(100);
+        p.setLetterSpacing(0.02f);
+        float w = p.measureText(metin);
+        return Math.min(ustSinir, 100f * genislik / Math.max(1, w));
     }
 
     private void saatiGuncelle() {
@@ -214,41 +362,98 @@ public class MainActivity extends Activity {
         if (!metin.equals(sonSaatMetni)) {
             sonSaatMetni = metin;
             saatYazi.setText(metin);
+            koseSaat.setText(metin);
             String tarih = tarihBicimi.format(simdi);
             tarihYazi.setText(tarih.substring(0, 1).toUpperCase(Locale.getDefault()) + tarih.substring(1));
         }
     }
 
-    // ------------------------------------------------------------ gece/gündüz
+    // ------------------------------------------------------------- hava durumu
 
-    private void karanlikDegisti(boolean karanlik) {
-        gorunumuAyarla(karanlik, true);
-        // Kedi, oynayan klip bitince yeni duruma geçer (en fazla ~6 sn).
+    private void havaGuncelle(HavaServisi.Durum d) {
+        havaIkonu.tur(d.tur());
+        dereceYazi.setText(Math.round(d.sicaklik) + "°");
+        havaYazi.setText(HavaServisi.YER + "\n" + d.durumMetni() + " · Rüzgâr " + Math.round(d.ruzgar) + " km/s");
+        yarinYazi.setText(d.yarinKisa());
+        koseHava.setText(HavaServisi.YER + " " + Math.round(d.sicaklik) + "°\n" + d.durumMetni());
     }
+
+    // -------------------------------------------------------------- sahneler
+
+    private void klipBasladi(Klip klip) {
+        if (klip == Klip.ORTAYA_YURUME) {
+            sahneyeGir();
+        } else if (klip.havaTepkisi()) {
+            HavaServisi.Durum d = hava.son();
+            if (d != null) {
+                mesajBaslik.setText(d.yarinBaslik());
+                mesajAlt.setText(d.yarinAlt());
+            }
+            mesajBlok.animate().alpha(1f).setStartDelay(300).setDuration(700).start();
+        } else if (klip == Klip.YERINE_DONUS) {
+            sahnedenCik(true);
+        } else if (sahnede && klip.baslangic == Klip.Poz.OTURMA) {
+            sahnedenCik(true); // güvenlik: sahne bir şekilde yarıda kaldıysa
+        }
+    }
+
+    private void sahneyeGir() {
+        if (sahnede) return;
+        sahnede = true;
+        // Büyük saat küçülerek sol üst köşeye kayar, köşe saat belirir.
+        float hedefX = koseBlok.getLeft() + koseBlok.getWidth() / 2f;
+        float hedefY = koseBlok.getTop() + koseBlok.getHeight() / 2f;
+        float merkezX = anaBlok.getLeft() + anaBlok.getWidth() / 2f;
+        float merkezY = anaBlok.getTop() + anaBlok.getHeight() / 2f;
+        anaBlok.animate().translationX(hedefX - merkezX).translationY(hedefY - merkezY)
+                .scaleX(0.3f).scaleY(0.3f).alpha(0f).setStartDelay(0).setDuration(1200).start();
+        koseBlok.animate().alpha(1f).setStartDelay(900).setDuration(600).start();
+    }
+
+    private void sahnedenCik(boolean animasyonlu) {
+        if (!sahnede && anaBlok.getAlpha() == 1f) return;
+        sahnede = false;
+        long sure = animasyonlu ? 1000 : 0;
+        mesajBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
+        koseBlok.animate().alpha(0f).setStartDelay(animasyonlu ? 2500 : 0).setDuration(sure / 2).start();
+        anaBlok.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).alpha(1f)
+                .setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
+    }
+
+    // ------------------------------------------------------------ gece/gündüz
 
     private void gorunumuAyarla(boolean karanlik, boolean animasyonlu) {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.screenBrightness = karanlik ? GECE_PARLAKLIK : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         getWindow().setAttributes(lp);
-
-        int hedef = karanlik ? GECE_RENK : GUNDUZ_RENK;
-        tarihYazi.animate().alpha(karanlik ? 0.55f : 0.8f).setDuration(animasyonlu ? 1500 : 0).start();
+        float hedef = karanlik ? 1f : 0f;
         if (renkAnimasyonu != null) renkAnimasyonu.cancel();
-        if (!animasyonlu) { renkUygula(hedef); return; }
-        renkAnimasyonu = ValueAnimator.ofObject(new ArgbEvaluator(), simdikiRenk, hedef);
+        if (!animasyonlu) { renkOraniUygula(hedef); return; }
+        renkAnimasyonu = ValueAnimator.ofFloat(renkOrani, hedef);
         renkAnimasyonu.setDuration(1500);
-        renkAnimasyonu.addUpdateListener(an -> renkUygula((Integer) an.getAnimatedValue()));
+        renkAnimasyonu.addUpdateListener(an -> renkOraniUygula((Float) an.getAnimatedValue()));
         renkAnimasyonu.start();
     }
 
-    private void renkUygula(int renk) {
-        simdikiRenk = renk;
-        saatYazi.setTextColor(renk);
-        tarihYazi.setTextColor(renk);
-        // Kedinin tüylerindeki kenar ışığına benzer hafif bir parıltı.
-        int parilti = Color.argb(70, Color.red(renk), Color.green(renk), Color.blue(renk));
-        float yaricap = Math.max(4f, saatYazi.getTextSize() * 0.08f);
-        saatYazi.setShadowLayer(yaricap, 0, 0, parilti);
+    private void renkOraniUygula(float oran) {
+        renkOrani = oran;
+        ArgbEvaluator e = new ArgbEvaluator();
+        int ledRenk = (Integer) e.evaluate(oran, LED_GUNDUZ, LED_GECE);
+        int yaziRenk = (Integer) e.evaluate(oran, YAZI_GUNDUZ, YAZI_GECE);
+        int hayalet = Color.argb(18, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
+        int parilti = Color.argb(oran > 0.5f ? 60 : 140, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
+
+        for (TextView t : new TextView[]{saatYazi, koseSaat, dereceYazi}) {
+            t.setTextColor(ledRenk);
+            t.setShadowLayer(Math.max(4f, t.getTextSize() * 0.07f), 0, 0, parilti);
+        }
+        saatHayalet.setTextColor(hayalet);
+        koseHayalet.setTextColor(hayalet);
+        for (TextView t : new TextView[]{tarihYazi, havaYazi, yarinYazi, koseHava, mesajAlt}) t.setTextColor(yaziRenk);
+        tarihYazi.setAlpha(0.8f);
+        yarinYazi.setAlpha(0.75f);
+        havaIkonu.renk(yaziRenk);
+        ayirici.setBackgroundColor(Color.argb(46, Color.red(yaziRenk), Color.green(yaziRenk), Color.blue(yaziRenk)));
     }
 
     // ------------------------------------------------------------------ jestler
@@ -261,12 +466,9 @@ public class MainActivity extends Activity {
                 IsikIzleyici.Mod yeni;
                 String mesaj;
                 switch (isik.mod()) {
-                    case OTOMATIK:
-                        yeni = IsikIzleyici.Mod.ZORLA_KARANLIK; mesaj = "Test: ışık kapalı sayılıyor"; break;
-                    case ZORLA_KARANLIK:
-                        yeni = IsikIzleyici.Mod.ZORLA_AYDINLIK; mesaj = "Test: ışık açık sayılıyor"; break;
-                    default:
-                        yeni = IsikIzleyici.Mod.OTOMATIK; mesaj = "Işık: otomatik (sensör)"; break;
+                    case OTOMATIK: yeni = IsikIzleyici.Mod.ZORLA_KARANLIK; mesaj = "Test: ışık kapalı sayılıyor"; break;
+                    case ZORLA_KARANLIK: yeni = IsikIzleyici.Mod.ZORLA_AYDINLIK; mesaj = "Test: ışık açık sayılıyor"; break;
+                    default: yeni = IsikIzleyici.Mod.OTOMATIK; mesaj = "Işık: otomatik (sensör)"; break;
                 }
                 isik.modAyarla(yeni);
                 gorunumuAyarla(isik.karanlik(), true);
@@ -275,21 +477,24 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onLongPress(MotionEvent e) {
-                String mesaj;
-                if (!isik.sensorVar()) {
-                    mesaj = "Işık sensörü yok: 23:00–07:00 arası gece sayılıyor";
-                } else {
-                    float lux = isik.sonLux();
-                    mesaj = String.format(Locale.getDefault(),
-                            "Işık: %s lux  (karanlık ≤ %.0f, aydınlık ≥ %.0f)\nŞu an: %s",
-                            lux < 0 ? "?" : String.format(Locale.getDefault(), "%.1f", lux),
-                            IsikIzleyici.KARANLIK_LUX, IsikIzleyici.AYDINLIK_LUX,
-                            isik.karanlik() ? "karanlık" : "aydınlık");
-                }
-                Toast.makeText(MainActivity.this, mesaj, Toast.LENGTH_LONG).show();
+                StringBuilder sb = new StringBuilder();
+                if (!isik.sensorVar()) sb.append("Işık sensörü yok (23–07 gece)");
+                else sb.append(String.format(Locale.getDefault(), "Işık: %.1f lux (karanlık ≤ %.1f, aydınlık ≥ %.1f)",
+                        Math.max(0, isik.sonLux()), IsikIzleyici.KARANLIK_LUX, IsikIzleyici.AYDINLIK_LUX));
+                float db = ses.sonDb();
+                sb.append(db < 0 ? "\nSes: ölçülmüyor (mikrofon izni?)"
+                        : String.format(Locale.getDefault(), "\nSes: ~%.0f dB (eşik %.0f)", db, SesIzleyici.ESIK_DB));
+                HavaServisi.Durum d = hava.son();
+                sb.append(d == null ? "\nHava: henüz alınamadı" : "\n" + d.yarinBaslik());
+                Toast.makeText(MainActivity.this, sb.toString(), Toast.LENGTH_LONG).show();
             }
         });
         kok.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN && ev.getPointerCount() == 3) {
+                yonetmen.havaSahnesiniOneAl();
+                Toast.makeText(this, "Hava sahnesi sıradaki klipten sonra", Toast.LENGTH_SHORT).show();
+                return true;
+            }
             boolean sonuc = algilayici.onTouchEvent(ev);
             if (ev.getAction() == MotionEvent.ACTION_UP) v.performClick();
             return sonuc;
@@ -310,12 +515,9 @@ public class MainActivity extends Activity {
             }
         } else {
             w.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                            | View.SYSTEM_UI_FLAG_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
     }
 }

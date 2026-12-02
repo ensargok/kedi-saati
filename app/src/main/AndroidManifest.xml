@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Kozlu hava durumu için -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Oda ses seviyesini ölçmek için (ses kaydedilmez) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

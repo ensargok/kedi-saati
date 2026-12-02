@@ -1,59 +1,47 @@
 # Kedi Saati
 
-Android masaüstü saati: solda canlı siyah kedi, sağda dijital saat.
-Oda ışığı sönünce kedi uykuya dalar, ekran kısılır, saat loş kehribar renge döner.
-Işık açılınca kedi uyanır ve beklemeye döner.
+Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED saat ve Kozlu hava durumu.
 
-## Telefona kurma
+## Neler yapar
 
-1. Android Studio'yu aç → **Open** → bu `KediSaati` klasörünü seç.
-2. İlk açılışta Gradle eşitlemesi biter, bekle (internet gerekir).
-3. Telefonda **Geliştirici seçenekleri → USB hata ayıklama**'yı aç, USB ile bağla.
-4. Üstteki yeşil ▶ (Run) düğmesine bas. Uygulama "Kedi Saati" adıyla kurulur.
-
-APK dosyası istersen: **Build → Generate App Bundles or APKs → Generate APKs**.
-Çıkan dosya: `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Nasıl çalışır
-
-- Telefon yatay tutulur. Kedi solda, saat sağdadır.
-- **Işık sensörü** odanın ne kadar aydınlık olduğunu okur:
-  - 6 lux altına inip 3 sn orada kalırsa → karanlık (kedi uyur).
-  - 15 lux üstüne çıkıp 1,5 sn kalırsa → aydınlık (kedi uyanır).
-  - Kedi, oynayan klip bitince yeni duruma geçer (en fazla ~6 sn gecikme).
-- Telefonda ışık sensörü yoksa 23:00–07:00 arası gece sayılır.
-- Beklerken 45–120 saniyede bir göz kırpar ya da saate bakar.
-  Her saat başı bir kez saate bakar.
-- Gece 00:00–06:00 arası ışık açılıp uyandırılırsa bir kez "gece huysuzluğu" yapar.
-- Ekran hiç kapanmaz. Şarja takılı kullanman önerilir.
+- **Gece:** Oda karardığında (≈1,5 lux altı) kedi uykuya dalar, ekran %5 parlaklığa iner, saat loş kehribara döner. Işık açılınca (≈4 lux üstü) kedi uyanır.
+- **Hava sahnesi (5 dakikada bir):** Saat küçülüp sol üst köşeye gider. Kedi ekranın ortasına yürür ve **yarının** Kozlu havasına göre tepki verir. Altta büyük yazıyla tahmin çıkar ("Yarın Kozlu'da yağmur var").
+  | Yarın | Kedinin tepkisi |
+  |---|---|
+  | Gök gürültülü | İrkilip başını patileriyle örter, tek gözle bakar |
+  | Karlı | Kar tanesini izler, burnuna konunca hapşırır |
+  | Yağmurlu / çiseleme | Damlaları yakalamaya çalışır, ıslak patisini silkeler |
+  | Sisli | Sisin içinden önce gözleri görünür, havayı koklar |
+  | Rüzgârlı (≥35 km/s) | Bıyıkları savrulur, kuyruğunu patisinin altına sıkıştırır |
+  | Soğuk (en düşük ≤5°) | Tüyleri kabarır, titrer, kuyruğunu ayaklarına sarar |
+  | Çok sıcak (en yüksek ≥30°) | Yere yayılır, vantilatörün önünde serinler |
+  | Diğer | Keyifle gerinir |
+- **Gürültü:** Oda sesi ≈55 dB'yi 1,5 sn geçerse kedi sinirlenip kulaklık takar; 10 sn sessizlik olunca çıkarır. Ses kaydedilmez, sadece seviye ölçülür.
+- **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
 ## Test jestleri
 
-- **Çift dokun:** ışık modunu değiştirir → zorla karanlık → zorla aydınlık → otomatik.
-- **Uzun bas:** sensörün o anki lux değerini ve eşikleri gösterir.
+- **Çift dokun:** ışık modu → zorla karanlık → zorla aydınlık → otomatik
+- **Uzun bas:** ışık (lux), ses (dB) ve yarının tahmini
+- **Üç parmakla dokun:** hava sahnesini hemen başlat
 
 ## Ayarlar (koddan)
 
 | Ne | Dosya | Değişken |
 |---|---|---|
-| Karanlık / aydınlık eşikleri, bekleme süreleri | `IsikIzleyici.java` | `KARANLIK_LUX`, `AYDINLIK_LUX`, `KARARMA_SURESI_MS`, `AYDINLANMA_SURESI_MS` |
-| Gece ekran parlaklığı | `MainActivity.java` | `GECE_PARLAKLIK` (0–1) |
-| Saat renkleri | `MainActivity.java` | `GUNDUZ_RENK`, `GECE_RENK` |
-| Varyasyon sıklığı, gece saatleri | `KediYonetmen.java` | `VARYASYON_MIN_MS`, `VARYASYON_MAX_MS`, `GECE_*` |
+| Işık eşikleri | `IsikIzleyici.java` | `KARANLIK_LUX`, `AYDINLIK_LUX` |
+| Ses eşiği, kalibrasyon | `SesIzleyici.java` | `ESIK_DB`, `KALIBRASYON` |
+| Hava sahnesi sıklığı | `KediYonetmen.java` | `HAVA_SAHNESI_ARALIK_MS` |
+| Konum, tepki eşikleri | `HavaServisi.java` | `ENLEM`, `BOYLAM`, `SOGUK_ESIK`, `SICAK_ESIK`, `RUZGAR_ESIK` |
+| Renkler, gece parlaklığı | `MainActivity.java` | `LED_GUNDUZ`, `LED_GECE`, `GECE_PARLAKLIK` |
 
-Odanda kedi gereksiz yere uyuyor ya da uyanmıyorsa uzun basıp lux değerine bak,
-eşikleri ona göre değiştir.
+## Derleme
 
-## Klipler
+Depoya her gönderimde GitHub Actions APK'yı derler ve `apk` dalına `KediSaati.apk` olarak koyar.
+Elle: Android Studio → Build → Generate APKs.
 
-`app/src/main/res/raw/` içinde, sessiz, 1280×720, 24 fps, arka planı saf siyah:
+## Kaynaklar
 
-| Dosya | Kaynak klip |
-|---|---|
-| bekleme.mp4 | 01_bekleme |
-| uykuya_gecis.mp4 | 02_uykuya_gecis |
-| uyku_dongusu.mp4 | 03_uyku_dongusu |
-| uyanma.mp4 | 04_uyanma |
-| goz_kirpma.mp4 | 05_goz_kirpma |
-| saate_bakis.mp4 | 06_saate_bakis |
-| gece_huysuzlugu.mp4 | 07_gece_huysuzlugu |
+- Hava durumu: [Open-Meteo](https://open-meteo.com) (ücretsiz, anahtarsız)
+- LED saat fontu: DSEG7 Classic, SIL Open Font License (`lisanslar/DSEG-OFL.txt`)
+- Kedi animasyonları: Google Flow (Omni 1.2 Flash), ilk/son kare interpolasyonu

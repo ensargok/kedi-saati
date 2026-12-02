@@ -27,8 +27,8 @@ public class IsikIzleyici implements SensorEventListener {
     public enum Mod { OTOMATIK, ZORLA_KARANLIK, ZORLA_AYDINLIK }
 
     // Gerekirse bu değerleri kendi odana göre ayarla.
-    static final float KARANLIK_LUX = 6f;
-    static final float AYDINLIK_LUX = 15f;
+    static final float KARANLIK_LUX = 1.5f;
+    static final float AYDINLIK_LUX = 4f;
     static final long KARARMA_SURESI_MS = 3000;
     static final long AYDINLANMA_SURESI_MS = 1500;
     static final int YEDEK_GECE_BASLANGIC = 23;
