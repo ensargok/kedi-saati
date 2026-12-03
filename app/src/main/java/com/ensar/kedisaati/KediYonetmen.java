@@ -83,6 +83,24 @@ public class KediYonetmen {
     private Gosterim aktifGosterim;
     private boolean suIstegi;
 
+    // --- Sevme bölümü ---
+    static final long SEVME_ARALIK_MS = 10 * 60_000L;  // kedi ~10 dk'da bir ilgi ister
+    static final long SEVME_BEKLEME_MS = 30_000;       // bu sürede sevilmezse küser
+    static final int SIRT_USTU_OKSAMA = 6;             // bu kadar okşamadan sonra sırt üstü yatar
+    private boolean sevmeIstegi, sevmeSahnesi, sevildi, sirtYapildi, darildi;
+    private long sonrakiSevmeZamani, sevmeBaslangic, sonOksama;
+    private int oksama;
+
+    /** Kullanıcı ekranı okşadı ama kedi ortada değil: gelsin. */
+    public void sevmeIste() { if (!sevmeSahnesi) sevmeIstegi = true; }
+
+    /** Kedi ortadayken bir okşama hareketi. */
+    public void oksandi() { if (sevmeSahnesi) { oksama++; sonOksama = simdiMs(); } }
+
+    public boolean sevmeSahnesinde() { return sevmeSahnesi; }
+
+    private boolean sevmeZamani() { return sevmeIstegi || simdiMs() >= sonrakiSevmeZamani; }
+
     /** Test için: su hatırlatıcısı bir sonraki uygun anda gelsin. */
     public void suOneAl() { suIstegi = true; }
 
@@ -98,6 +116,7 @@ public class KediYonetmen {
         sonrakiHavaZamani = simdi + ILK_HAVA_SAHNESI_MS;
         sonrakiBilgiZamani = simdi + 45_000;
         sonrakiRuyaZamani = simdi + RUYA_ARALIK_MS;
+        sonrakiSevmeZamani = simdi + 5 * 60_000L;
     }
 
     /** Son başlayan klibe eşlik edecek ekran bilgisi (bir kez okunur). */
@@ -168,6 +187,18 @@ public class KediYonetmen {
                 return (karanlik || gurultu || simdi >= mamaBitis) ? Klip.MAMA_BIRAK : Klip.MAMA_BEKLE;
 
             case MERKEZ: {
+                if (sevmeSahnesi) {
+                    if (karanlik || gurultu) return Klip.YERINE_DONUS;
+                    long sessiz = simdi - sonOksama;
+                    if (!sevildi && oksama > 0) return Klip.SEVILME;   // önce gülümseyip sevilsin
+                    if (oksama >= SIRT_USTU_OKSAMA && !sirtYapildi) return Klip.SIRT_USTU;
+                    if (sevildi && sessiz < 5_000) return Klip.SEVILME;
+                    if (sirtYapildi && sessiz >= 5_000) return Klip.YERINE_DONUS;
+                    if (sevildi && sessiz >= 10_000) return Klip.YERINE_DONUS;
+                    if (!sevildi && simdi - sevmeBaslangic >= SEVME_BEKLEME_MS)
+                        return darildi ? Klip.YERINE_DONUS : Klip.DARILMA;
+                    return Klip.ILGI_BEKLE;
+                }
                 if (karanlik || gurultu || !tepkiBekliyor) return Klip.YERINE_DONUS;
                 Klip t = durum.havaTepkisi();
                 return t != null ? t : Klip.YERINE_DONUS;
@@ -183,6 +214,8 @@ public class KediYonetmen {
 
                 Gosterim o = bekleyenOlay();
                 if (o != null) return gosterimKlibi(o);
+
+                if (sevmeZamani()) return Klip.ORTAYA_YURUME;
 
                 if (simdi >= sonrakiHavaZamani && durum.havaTepkisi() != null) return Klip.ORTAYA_YURUME;
 
@@ -249,9 +282,20 @@ public class KediYonetmen {
         if (klip == Klip.RUYA) sonrakiRuyaZamani = simdi + RUYA_ARALIK_MS;
         switch (klip) {
             case ORTAYA_YURUME:
-                tepkiBekliyor = true;
+                if (sevmeZamani()) {
+                    sevmeSahnesi = true; sevmeIstegi = false;
+                    sevildi = sirtYapildi = darildi = false;
+                    oksama = 0; sonOksama = 0; sevmeBaslangic = simdi;
+                    tepkiBekliyor = false;
+                } else {
+                    tepkiBekliyor = true;
+                }
                 break;
+            case SEVILME: sevildi = true; break;
+            case SIRT_USTU: sirtYapildi = true; sevildi = true; break;
+            case DARILMA: darildi = true; break;
             case YERINE_DONUS:
+                if (sevmeSahnesi) { sevmeSahnesi = false; sonrakiSevmeZamani = simdi + SEVME_ARALIK_MS; }
                 tepkiBekliyor = false;
                 sonrakiHavaZamani = simdi + HAVA_SAHNESI_ARALIK_MS;
                 sonrakiBilgiZamani = Math.max(sonrakiBilgiZamani, simdi + 20_000);

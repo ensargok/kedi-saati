@@ -53,6 +53,12 @@ public enum Klip {
     HAVA_SISLI(R.raw.hava_sisli, Poz.MERKEZ, Poz.MERKEZ),
     HAVA_GUNESLI(R.raw.hava_gunesli, Poz.MERKEZ, Poz.MERKEZ),
 
+    // Sevme bölümü (kedi ortada)
+    ILGI_BEKLE(R.raw.ilgi_bekle, Poz.MERKEZ, Poz.MERKEZ),
+    SEVILME(R.raw.sevilme, Poz.MERKEZ, Poz.MERKEZ),
+    SIRT_USTU(R.raw.sirt_ustu, Poz.MERKEZ, Poz.MERKEZ),
+    DARILMA(R.raw.darilma, Poz.MERKEZ, Poz.MERKEZ),
+
     // Gürültü
     KULAKLIK_TAK(R.raw.kulaklik_tak, Poz.OTURMA, Poz.KULAKLIK),
     KULAKLIK_DONGU(R.raw.kulaklik_dongu, Poz.KULAKLIK, Poz.KULAKLIK),

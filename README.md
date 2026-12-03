@@ -19,6 +19,12 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
 - **Gürültü:** Ses odanın sessizlik seviyesinin ayarlanan dB üstüne çıkınca kedi kulaklık takar; en fazla 40 sn takılı kalır, çıkardıktan sonra 3 dk gürültüye tepki vermez. Uzun süren sabit ses (TV gibi) ~1 dk sonra normal sayılır.
 - **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
+## Sürüm 3.4 — Sevme bölümü
+
+Kedi ~10 dakikada bir (ya da ekranı okşamaya başlayınca hemen) ortaya yürür, "Benimle ilgilen 🥺" der.
+Parmağını ekranda aşağı yukarı gezdirdikçe kalpler uçar, kedi gözlerini kapatıp gülümser; ~6 okşamadan sonra
+sırt üstü yatıp "Seni çok seviyorum 💕" der. 30 sn içinde sevilmezse "Hıh… 😿" deyip küser ve yerine döner.
+
 ## Sürüm 3.1
 
 - **Bilgi panelleri (~2 dk'da bir, sırayla, saatin yerinde):**

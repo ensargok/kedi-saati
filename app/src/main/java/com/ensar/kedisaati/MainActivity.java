@@ -754,6 +754,23 @@ public class MainActivity extends Activity {
     private void klipBasladi(Klip klip) {
         if (klip == Klip.ORTAYA_YURUME) {
             sahneyeGir();
+            if (yonetmen.sevmeSahnesinde()) {
+                sagBlok.setAlpha(0f);
+                solYazilari(null, "Benimle ilgilen 🥺", "Ekranı aşağı yukarı okşa");
+                mesajBlok.animate().alpha(1f).setStartDelay(2500).setDuration(700).start();
+            }
+        } else if (klip == Klip.SEVILME) {
+            solYazilari(null, "Mırrr… 😻", "Çok güzel, devam et");
+        } else if (klip == Klip.SIRT_USTU) {
+            solYazilari(null, "Seni çok seviyorum 💕", null);
+            for (int i = 0; i < 6; i++) {
+                final int k = i;
+                handler.postDelayed(() -> kalpUcur(ekranW * (0.45f + 0.03f * (k % 3)), ekranH * 0.55f), 400L * i);
+            }
+        } else if (klip == Klip.DARILMA) {
+            solYazilari(null, "Hıh… 😿", "Benimle ilgilenmedin");
+        } else if (klip == Klip.ILGI_BEKLE) {
+            if (mesajBaslik.getText().length() == 0) solYazilari(null, "Benimle ilgilen 🥺", "Ekranı aşağı yukarı okşa");
         } else if (klip.havaTepkisi()) {
             HavaServisi.Durum d = hava.son();
             if (d != null) sahneYazilari(d);
@@ -799,6 +816,46 @@ public class MainActivity extends Activity {
         sicaklikAlt.setText("en düşük " + Math.round(d.yarinMin) + "°");
     }
 
+    /** Kedinin solundaki büyük yazı (sevme bölümü). */
+    private void solYazilari(String ust, String baslik, String alt) {
+        mesajUst.setVisibility(ust == null ? View.GONE : View.VISIBLE);
+        if (ust != null) mesajUst.setText(ust);
+        mesajAlt.setVisibility(alt == null ? View.GONE : View.VISIBLE);
+        if (alt != null) mesajAlt.setText(alt);
+        Paint p = new Paint();
+        p.setTypeface(ortaYazi);
+        p.setTextSize(100);
+        String[] kelimeler = baslik.split(" ");
+        boolean ikiSatir = p.measureText(baslik) * (sahneVh * 0.14f / 100f) > solGenislik * 0.95f && kelimeler.length > 1;
+        String metin = baslik;
+        if (ikiSatir) {
+            int orta = kelimeler.length / 2;
+            metin = String.join(" ", java.util.Arrays.copyOfRange(kelimeler, 0, orta)) + "\n"
+                    + String.join(" ", java.util.Arrays.copyOfRange(kelimeler, orta, kelimeler.length));
+        }
+        float enGenis = 1;
+        for (String satir : metin.split("\n")) enGenis = Math.max(enGenis, p.measureText(satir));
+        mesajBaslik.setMaxLines(2);
+        mesajBaslik.setText(metin);
+        mesajBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(sahneVh * 0.14f, 100f * solGenislik * 0.95f / enGenis));
+    }
+
+    /** Okşanınca parmağın olduğu yerden yukarı süzülen kalp. */
+    private void kalpUcur(float x, float y) {
+        TextView k = new TextView(this);
+        k.setText(Math.random() < 0.5 ? "❤" : "💕");
+        k.setTextColor(Color.rgb(0xFF, 0x5C, 0x8A));
+        k.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * (0.06f + (float) Math.random() * 0.04f));
+        kok.addView(k, new FrameLayout.LayoutParams(-2, -2));
+        k.setX(x - sahneVh * 0.04f);
+        k.setY(y - sahneVh * 0.04f);
+        k.animate().translationYBy(-sahneVh * 0.35f).translationXBy((float) (Math.random() - 0.5) * sahneVh * 0.15f)
+                .alpha(0f).scaleX(1.4f).scaleY(1.4f).setDuration(1400)
+                .withEndAction(() -> kok.removeView(k)).start();
+    }
+
+    private float okSurukleme;
+
     private void sahneyeGir() {
         if (sahnede || isik.karanlik()) return;
         sahnede = true;
@@ -817,7 +874,8 @@ public class MainActivity extends Activity {
         if (!sahnede && anaBlok.getAlpha() == 1f) return;
         sahnede = false;
         long sure = animasyonlu ? 1000 : 0;
-        mesajBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
+        mesajBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2)
+                .withEndAction(() -> { mesajBaslik.setText(""); mesajUst.setVisibility(View.VISIBLE); mesajAlt.setVisibility(View.VISIBLE); }).start();
         sagBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
         koseBlok.animate().alpha(0f).setStartDelay(animasyonlu ? 2500 : 0).setDuration(sure / 2).start();
         ayarDugmesi.animate().alpha(renkOrani > 0.5f ? 0.2f : 0.45f).setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
@@ -866,7 +924,24 @@ public class MainActivity extends Activity {
 
     private void jestleriKur() {
         final GestureDetector algilayici = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onDown(MotionEvent e) { okSurukleme = 0; return true; }
+
+            @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (isik.karanlik() || Math.abs(dy) < Math.abs(dx)) return false;
+                okSurukleme += Math.abs(dy);
+                if (okSurukleme < ekranH * 0.12f) return true;
+                okSurukleme = 0;
+                if (yonetmen.sevmeSahnesinde()) {
+                    yonetmen.oksandi();
+                    kalpUcur(e2.getX(), e2.getY());
+                    if (!mesajBaslik.getText().toString().startsWith("Mırrr") && !mesajBaslik.getText().toString().startsWith("Seni"))
+                        solYazilari(null, "Mırrr… 😻", "Çok güzel, devam et");
+                } else {
+                    yonetmen.sevmeIste();
+                    kalpUcur(e2.getX(), e2.getY());
+                }
+                return true;
+            }
 
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
                 yonetmen.dokunuldu();
