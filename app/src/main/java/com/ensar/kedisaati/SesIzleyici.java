@@ -124,6 +124,9 @@ public class SesIzleyici {
         if (!gurultulu) {
             if (db < taban) taban += (db - taban) * 0.15f;
             else taban += (db - taban) * 0.003f;
+        } else {
+            // Uzun süren sabit ses (TV gibi) ~1 dk içinde odanın normal sesi sayılır.
+            taban += (db - taban) * 0.0025f;
         }
 
         boolean asildi = gurultulu ? db < taban + SAKIN_FARK_DB : db >= taban + TETIK_FARK_DB;

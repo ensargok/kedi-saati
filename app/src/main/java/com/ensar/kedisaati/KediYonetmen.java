@@ -74,6 +74,9 @@ public class KediYonetmen {
     // Saatli sahneler: her biri günde bir kez (gün = yılın günü)
     private int sapkaSaati = -1, sabahGunu = -1, mamaGunu = -1, kahveGunu = -1;
     private long sapkaBitis, mamaBitis;
+    static final long KULAKLIK_EN_FAZLA_MS = 40_000;   // kulaklık en fazla bu kadar takılı kalır
+    static final long KULAKLIK_ARA_MS = 3 * 60_000L;   // çıkardıktan sonra bu süre gürültüye tepki yok
+    private long kulaklikBitis, kulaklikSerbest;
     private int batimGunu = -1, dogumGunu = -1, suSaati = -1;
     private long sonrakiBilgiZamani, sonrakiRuyaZamani;
     private int bilgiSirasi;
@@ -140,8 +143,8 @@ public class KediYonetmen {
 
     public Klip siradaki(Klip simdiki) {
         boolean karanlik = durum.karanlik();
-        boolean gurultu = durum.gurultulu() && !karanlik;
         long simdi = simdiMs();
+        boolean gurultu = durum.gurultulu() && !karanlik && simdi >= kulaklikSerbest;
 
         switch (simdiki.bitis) {
             case UYKU:
@@ -149,7 +152,9 @@ public class KediYonetmen {
                 return simdi >= sonrakiRuyaZamani && simdiki != Klip.RUYA ? Klip.RUYA : Klip.UYKU;
 
             case KULAKLIK:
-                return gurultu ? Klip.KULAKLIK_DONGU : Klip.KULAKLIK_CIKAR;
+                // Süre dolduysa, saatli bir sahne geldiyse ya da gürültü bittiyse çıkar.
+                return (gurultu && simdi < kulaklikBitis && saatliOlay() == null)
+                        ? Klip.KULAKLIK_DONGU : Klip.KULAKLIK_CIKAR;
 
             case SAPKA:
                 return (karanlik || gurultu || simdi >= sapkaBitis) ? Klip.SAPKA_CIKAR : Klip.SAPKA_DONGU;
@@ -268,6 +273,13 @@ public class KediYonetmen {
                 kahveGunu = c.get(Calendar.DAY_OF_YEAR);
                 varyasyonPlanla(simdi);
                 break;
+            case KULAKLIK_TAK:
+                kulaklikBitis = simdi + KULAKLIK_EN_FAZLA_MS;
+                break;
+            case KULAKLIK_CIKAR:
+                kulaklikSerbest = simdi + KULAKLIK_ARA_MS;
+                varyasyonPlanla(simdi);
+                break;
             case SAPKA_CIKAR: case MAMA_BIRAK:
                 sonrakiHavaZamani = Math.max(sonrakiHavaZamani, simdi + 30_000);
                 varyasyonPlanla(simdi);
@@ -286,7 +298,7 @@ public class KediYonetmen {
                 if (klip.havaTepkisi()) { tepkiBekliyor = false; break; }
                 if (klip == Klip.SAATE_BAKIS && c.get(Calendar.MINUTE) == 0) sonDuyurulanSaat = c.get(Calendar.HOUR_OF_DAY);
                 if (klip == sonrakiVaryasyon) { sira.remove(0); varyasyonPlanla(simdi); }
-                else if (klip == Klip.GECE_HUYSUZLUGU || klip == Klip.KULAKLIK_CIKAR) varyasyonPlanla(simdi);
+                else if (klip == Klip.GECE_HUYSUZLUGU) varyasyonPlanla(simdi);
         }
     }
 

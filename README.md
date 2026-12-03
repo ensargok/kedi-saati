@@ -16,7 +16,7 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
   | Soğuk (en düşük ≤5°) | Tüyleri kabarır, titrer, kuyruğunu ayaklarına sarar |
   | Çok sıcak (en yüksek ≥30°) | Yere yayılır, vantilatörün önünde serinler |
   | Diğer | Keyifle gerinir |
-- **Gürültü:** Oda sesi ≈55 dB'yi 1,5 sn geçerse kedi sinirlenip kulaklık takar; 10 sn sessizlik olunca çıkarır. Ses kaydedilmez, sadece seviye ölçülür.
+- **Gürültü:** Ses odanın sessizlik seviyesinin ayarlanan dB üstüne çıkınca kedi kulaklık takar; en fazla 40 sn takılı kalır, çıkardıktan sonra 3 dk gürültüye tepki vermez. Uzun süren sabit ses (TV gibi) ~1 dk sonra normal sayılır.
 - **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
 ## Sürüm 3.1
