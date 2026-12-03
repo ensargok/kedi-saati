@@ -41,6 +41,12 @@ public class HavaServisi {
         public double ruzgar;
         public int yarinKod;
         public double yarinMax, yarinMin, yarinRuzgar;
+        /** 7 günlük tahmin (bugün dahil) */
+        public long[] gunler = new long[0];   // her günün tarihi (ms)
+        public int[] gunKod = new int[0];
+        public double[] gunMax = new double[0], gunMin = new double[0];
+        /** Bugünün gün doğumu ve batımı (ms), yoksa 0 */
+        public long gunDogumu, gunBatimi, yarinGunDogumu;
 
         public Tur tur() { return HavaServisi.tur(kod); }
         public Tur yarinTur() { return HavaServisi.tur(yarinKod); }
@@ -161,8 +167,8 @@ public class HavaServisi {
         String adres = String.format(Locale.US,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
                         + "&current=temperature_2m,weather_code,wind_speed_10m"
-                        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max"
-                        + "&timezone=Europe%%2FIstanbul&forecast_days=2", ENLEM, BOYLAM);
+                        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,sunrise,sunset"
+                        + "&timezone=Europe%%2FIstanbul&forecast_days=7", ENLEM, BOYLAM);
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(adres).openConnection();
@@ -186,6 +192,22 @@ public class HavaServisi {
             d.yarinMax = daily.getJSONArray("temperature_2m_max").getDouble(i);
             d.yarinMin = daily.getJSONArray("temperature_2m_min").getDouble(i);
             d.yarinRuzgar = daily.getJSONArray("wind_speed_10m_max").getDouble(i);
+            int n = kod.length();
+            JSONArray zaman = daily.getJSONArray("time");
+            JSONArray mx = daily.getJSONArray("temperature_2m_max"), mn = daily.getJSONArray("temperature_2m_min");
+            d.gunler = new long[n]; d.gunKod = new int[n]; d.gunMax = new double[n]; d.gunMin = new double[n];
+            java.text.SimpleDateFormat gunBicimi = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            java.text.SimpleDateFormat saatBicimi = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US);
+            for (int g = 0; g < n; g++) {
+                d.gunler[g] = gunBicimi.parse(zaman.getString(g)).getTime();
+                d.gunKod[g] = kod.getInt(g);
+                d.gunMax[g] = mx.getDouble(g);
+                d.gunMin[g] = mn.getDouble(g);
+            }
+            JSONArray dogus = daily.getJSONArray("sunrise"), batis = daily.getJSONArray("sunset");
+            d.gunDogumu = saatBicimi.parse(dogus.getString(0)).getTime();
+            d.gunBatimi = saatBicimi.parse(batis.getString(0)).getTime();
+            if (dogus.length() > 1) d.yarinGunDogumu = saatBicimi.parse(dogus.getString(1)).getTime();
             son = d;
             handler.post(() -> { if (calisiyor) dinleyici.havaGeldi(d); });
         } catch (Exception e) {

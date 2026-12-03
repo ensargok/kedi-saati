@@ -17,7 +17,7 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Ayarlar paneli: gürültü (desibel), ışık eşiği ve saat rengi. Değerler kaydedilir.
+ * Ayarlar paneli: gürültü (desibel), ışık eşiği, saat rengi ve takipçi ayarları. Değerler kaydedilir.
  *
  * - Ses: kedi, ses odanın sessizlik seviyesinin bu kadar dB üstüne çıkınca kulaklık takar.
  * - Işık: oda bu lux değerinin altına inince kedi uyur; uyanma eşiği otomatik biraz yukarıdadır.
@@ -28,6 +28,16 @@ public class Ayarlar {
     private static final String SES = "ses_fark_db";
     private static final String ISIK = "karanlik_lux";
     private static final String RENK = "saat_rengi";
+    private static final String YT_ANAHTAR = "youtube_anahtar";
+    private static final String FB_SAYI = "facebook_takipci";
+
+    public static String youtubeAnahtari(Context c) {
+        return c.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).getString(YT_ANAHTAR, "").trim();
+    }
+
+    public static long facebookTakipci(Context c) {
+        return c.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).getLong(FB_SAYI, -1);
+    }
 
     /** Saat rengi seçenekleri (ad, renk). */
     static final String[] RENK_ADLARI = {"Kehribar", "Kırmızı", "Yeşil", "Mavi", "Beyaz", "Mor", "Pembe"};
@@ -143,8 +153,31 @@ public class Ayarlar {
         }
         secimiGoster.run();
 
+        // --- Sosyal medya ---
+        TextView sosyalBaslik = baslik(a, "Takipçi sayıları (" + SosyalServisi.KANAL_ADI + ")", yazi);
+        sosyalBaslik.setPadding(0, Math.round(22 * dp), 0, Math.round(4 * dp));
+        TextView ytEtiket = aciklama(a, yazi);
+        ytEtiket.setText("YouTube API anahtarı (console.cloud.google.com → YouTube Data API v3 → Kimlik bilgileri → API anahtarı)");
+        android.widget.EditText ytAlan = new android.widget.EditText(a);
+        ytAlan.setSingleLine(true);
+        ytAlan.setHint("AIza…");
+        ytAlan.setTextColor(yazi);
+        ytAlan.setHintTextColor(Color.argb(90, 233, 220, 198));
+        ytAlan.setText(youtubeAnahtari(a));
+        TextView fbEtiket = aciklama(a, yazi);
+        fbEtiket.setText("Facebook takipçi sayısı (otomatik okunamıyor, elle gir; boş bırakırsan gösterilmez)");
+        android.widget.EditText fbAlan = new android.widget.EditText(a);
+        fbAlan.setSingleLine(true);
+        fbAlan.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        fbAlan.setTextColor(yazi);
+        long fb = facebookTakipci(a);
+        if (fb >= 0) fbAlan.setText(String.valueOf(fb));
+        TextView igNot = aciklama(a, yazi);
+        igNot.setText("Instagram (@" + SosyalServisi.INSTAGRAM_KULLANICI + ") otomatik okunur; Instagram engellerse son bilinen sayı gösterilir.");
+
         for (View v : new View[]{sesBaslik, sesDeger, sesCubuk, sesCanli, sesNot,
-                isikBaslik, isikDeger, isikCubuk, isikCanli, isikNot, renkBaslik, renkSatiri, renkAdi}) kok.addView(v);
+                isikBaslik, isikDeger, isikCubuk, isikCanli, isikNot, renkBaslik, renkSatiri, renkAdi,
+                sosyalBaslik, ytEtiket, ytAlan, fbEtiket, fbAlan, igNot}) kok.addView(v);
 
         Runnable degerleriYaz = () -> {
             sesDeger.setText(String.format(Locale.getDefault(), "+%.0f dB", SesIzleyici.TETIK_FARK_DB));
@@ -197,6 +230,11 @@ public class Ayarlar {
         d.setOnDismissListener(x -> {
             h.removeCallbacksAndMessages(null);
             kaydet(a);
+            String fbMetin = fbAlan.getText().toString().replaceAll("[^0-9]", "");
+            a.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).edit()
+                    .putString(YT_ANAHTAR, ytAlan.getText().toString().trim())
+                    .putLong(FB_SAYI, fbMetin.isEmpty() ? -1 : Long.parseLong(fbMetin))
+                    .apply();
             if (kapaninca != null) kapaninca.run();
         });
         if (d.getWindow() != null) d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

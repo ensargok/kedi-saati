@@ -23,6 +23,13 @@ public enum Klip {
     KULAK_KASIMA(R.raw.kulak_kasima, Poz.OTURMA, Poz.OTURMA),
     UYUKLAMA(R.raw.uyuklama, Poz.OTURMA, Poz.OTURMA),
     MAMA_KABI(R.raw.mama_kabi, Poz.OTURMA, Poz.OTURMA),
+    BALON(R.raw.balon, Poz.OTURMA, Poz.OTURMA),
+    KUS(R.raw.kus, Poz.OTURMA, Poz.OTURMA),
+    HEDIYE(R.raw.hediye, Poz.OTURMA, Poz.OTURMA),
+    KALP(R.raw.kalp, Poz.OTURMA, Poz.OTURMA),          // takipçi sayıları
+    GAZETE(R.raw.gazete, Poz.OTURMA, Poz.OTURMA),      // döviz
+    SU_ICME(R.raw.su_icme, Poz.OTURMA, Poz.OTURMA),    // su hatırlatıcısı
+    RUYA(R.raw.ruya, Poz.UYKU, Poz.UYKU),              // uykuda rüya
 
     // Saatli sahneler
     SABAH_GERINME(R.raw.sabah_gerinme, Poz.OTURMA, Poz.OTURMA),

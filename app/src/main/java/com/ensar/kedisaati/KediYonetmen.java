@@ -28,7 +28,20 @@ public class KediYonetmen {
         boolean gurultulu();
         /** Hava sahnesinde oynatılacak tepki; hava bilgisi yoksa null. */
         Klip havaTepkisi();
+        /** Bu bilgi panelini gösterecek veri var mı? */
+        boolean veriVar(Gosterim g);
+        /** Bugünün gün doğumu / batımı (ms), bilinmiyorsa 0. */
+        long gunDogumu();
+        long gunBatimi();
     }
+
+    /** Klipe eşlik eden ekran bilgisi (saatin yerinde gösterilir). */
+    public enum Gosterim { DOVIZ, HAFTALIK, SOSYAL, GUN_BATIMI, GUN_DOGUMU, SU }
+
+    private static final Gosterim[] BILGI_SIRASI = { Gosterim.DOVIZ, Gosterim.HAFTALIK, Gosterim.SOSYAL };
+    static final long BILGI_ARALIK_MS = 100_000L;    // bilgi panelleri ~1,5 dk'da bir, sırayla
+    static final long RUYA_ARALIK_MS = 4 * 60_000L;  // uykuda ~4 dk'da bir rüya
+    private static final int[] SU_SAATLERI = {9, 11, 13, 15, 17, 19, 21}; // xx:30'da su hatırlatıcısı
 
     static final long HAVA_SAHNESI_ARALIK_MS = 60_000L;
     static final long ILK_HAVA_SAHNESI_MS = 20_000L;
@@ -45,7 +58,7 @@ public class KediYonetmen {
     private static final Klip[] BOS_ANLAR = {
             Klip.KELEBEK, Klip.GOZ_KIRPMA, Klip.FARE, Klip.YUMAK, Klip.SAATE_BAKIS, Klip.LAZER,
             Klip.TEMIZLENME, Klip.SAATE_PATI, Klip.KULAK_KASIMA, Klip.KUTU, Klip.EKRAN_TIK,
-            Klip.UYUKLAMA, Klip.MAMA_KABI
+            Klip.UYUKLAMA, Klip.MAMA_KABI, Klip.BALON, Klip.KUS, Klip.HEDIYE
     };
 
     private final Durum durum;
@@ -61,6 +74,10 @@ public class KediYonetmen {
     // Saatli sahneler: her biri günde bir kez (gün = yılın günü)
     private int sapkaSaati = -1, sabahGunu = -1, mamaGunu = -1, kahveGunu = -1;
     private long sapkaBitis, mamaBitis;
+    private int batimGunu = -1, dogumGunu = -1, suSaati = -1;
+    private long sonrakiBilgiZamani, sonrakiRuyaZamani;
+    private int bilgiSirasi;
+    private Gosterim aktifGosterim;
 
     /** Test için değiştirilebilir saat. */
     static java.util.function.LongSupplier SAAT = System::currentTimeMillis;
@@ -72,6 +89,43 @@ public class KediYonetmen {
         long simdi = simdiMs();
         varyasyonPlanla(simdi);
         sonrakiHavaZamani = simdi + ILK_HAVA_SAHNESI_MS;
+        sonrakiBilgiZamani = simdi + 45_000;
+        sonrakiRuyaZamani = simdi + RUYA_ARALIK_MS;
+    }
+
+    /** Son başlayan klibe eşlik edecek ekran bilgisi (bir kez okunur). */
+    public Gosterim gosterimAl() { Gosterim g = aktifGosterim; aktifGosterim = null; return g; }
+
+    private static Klip gosterimKlibi(Gosterim g) {
+        switch (g) {
+            case DOVIZ: return Klip.GAZETE;
+            case HAFTALIK: return Klip.SAATE_PATI;
+            case SOSYAL: return Klip.KALP;
+            case SU: return Klip.SU_ICME;
+            default: return Klip.SAATE_BAKIS; // gün doğumu / batımı: sağa (pencereye) bakar
+        }
+    }
+
+    /** Sıradaki, verisi olan bilgi paneli (yoksa null). */
+    private Gosterim bekleyenBilgi() {
+        for (int i = 0; i < BILGI_SIRASI.length; i++) {
+            Gosterim g = BILGI_SIRASI[(bilgiSirasi + i) % BILGI_SIRASI.length];
+            if (durum.veriVar(g)) return g;
+        }
+        return null;
+    }
+
+    /** Gün doğumu/batımı ve su hatırlatıcısı (yoksa null). */
+    private Gosterim bekleyenOlay() {
+        long simdi = simdiMs();
+        Calendar c = takvim();
+        int gun = c.get(Calendar.DAY_OF_YEAR);
+        long batim = durum.gunBatimi(), dogum = durum.gunDogumu();
+        if (batim > 0 && simdi >= batim && simdi < batim + 10 * 60_000 && batimGunu != gun) return Gosterim.GUN_BATIMI;
+        if (dogum > 0 && simdi >= dogum && simdi < dogum + 10 * 60_000 && dogumGunu != gun) return Gosterim.GUN_DOGUMU;
+        int saat = c.get(Calendar.HOUR_OF_DAY), dk = c.get(Calendar.MINUTE);
+        if (dk >= 30 && dk < 35 && suSaati != gun * 24 + saat) for (int s : SU_SAATLERI) if (s == saat) return Gosterim.SU;
+        return null;
     }
 
     public Klip ilkKlip() { return durum.karanlik() ? Klip.UYKU : Klip.BEKLEME; }
@@ -91,7 +145,8 @@ public class KediYonetmen {
 
         switch (simdiki.bitis) {
             case UYKU:
-                return karanlik ? Klip.UYKU : Klip.UYANMA;
+                if (!karanlik) return Klip.UYANMA;
+                return simdi >= sonrakiRuyaZamani && simdiki != Klip.RUYA ? Klip.RUYA : Klip.UYKU;
 
             case KULAKLIK:
                 return gurultu ? Klip.KULAKLIK_DONGU : Klip.KULAKLIK_CIKAR;
@@ -116,7 +171,15 @@ public class KediYonetmen {
                 Klip olay = saatliOlay();
                 if (olay != null) return olay;
 
+                Gosterim o = bekleyenOlay();
+                if (o != null) return gosterimKlibi(o);
+
                 if (simdi >= sonrakiHavaZamani && durum.havaTepkisi() != null) return Klip.ORTAYA_YURUME;
+
+                if (simdi >= sonrakiBilgiZamani && simdiki == Klip.BEKLEME) {
+                    Gosterim b = bekleyenBilgi();
+                    if (b != null) return gosterimKlibi(b);
+                }
 
                 if (dokunuldu) return Klip.GOZ_KIRPMA;
 
@@ -155,6 +218,25 @@ public class KediYonetmen {
     public void basladi(Klip klip) {
         long simdi = simdiMs();
         Calendar c = takvim();
+        // Bu klip bir olay ya da bilgi paneli için mi seçildi?
+        Gosterim o = bekleyenOlay();
+        if (o != null && klip == gosterimKlibi(o)) {
+            aktifGosterim = o;
+            int gun = c.get(Calendar.DAY_OF_YEAR);
+            if (o == Gosterim.GUN_BATIMI) batimGunu = gun;
+            else if (o == Gosterim.GUN_DOGUMU) dogumGunu = gun;
+            else if (o == Gosterim.SU) suSaati = gun * 24 + c.get(Calendar.HOUR_OF_DAY);
+        } else if (simdi >= sonrakiBilgiZamani) {
+            Gosterim b = bekleyenBilgi();
+            if (b != null && klip == gosterimKlibi(b)) {
+                aktifGosterim = b;
+                for (int i = 0; i < BILGI_SIRASI.length; i++) if (BILGI_SIRASI[i] == b) bilgiSirasi = i + 1;
+                sonrakiBilgiZamani = simdi + BILGI_ARALIK_MS;
+                if (klip == sonrakiVaryasyon) { sira.remove(0); varyasyonPlanla(simdi); }
+                return;
+            }
+        }
+        if (klip == Klip.RUYA) sonrakiRuyaZamani = simdi + RUYA_ARALIK_MS;
         switch (klip) {
             case ORTAYA_YURUME:
                 tepkiBekliyor = true;
@@ -162,6 +244,7 @@ public class KediYonetmen {
             case YERINE_DONUS:
                 tepkiBekliyor = false;
                 sonrakiHavaZamani = simdi + HAVA_SAHNESI_ARALIK_MS;
+                sonrakiBilgiZamani = Math.max(sonrakiBilgiZamani, simdi + 20_000);
                 varyasyonPlanla(simdi);
                 break;
             case SAPKA_TAK: {

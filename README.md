@@ -19,6 +19,16 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
 - **Gürültü:** Oda sesi ≈55 dB'yi 1,5 sn geçerse kedi sinirlenip kulaklık takar; 10 sn sessizlik olunca çıkarır. Ses kaydedilmez, sadece seviye ölçülür.
 - **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
+## Sürüm 3.1
+
+- **Bilgi panelleri (~2 dk'da bir, sırayla, saatin yerinde):**
+  - Döviz: gram altın, dolar, euro ve değişim (kedi gözlüklü gazete okur). Kaynak: Truncgil Finans; yedek: TCMB.
+  - 7 günlük Kozlu havası (kedi patisini uzatır).
+  - Takipçiler, "Tarihin Sıfır Noktası" (kedi kalp gönderir): YouTube (ayarlara API anahtarı girilince), Instagram (otomatik, engellenirse son bilinen), Facebook (elle).
+- **Gün batımı / doğumu:** kedi pencereye bakar, saat yazılır. Ana ekranda gün batımı saati.
+- **Su hatırlatıcısı:** 09:30–21:30 arası 2 saatte bir.
+- **Yeni boş anlar:** balon, serçe, hediye kutusu. **Uykuda rüya** (~4 dk'da bir).
+
 ## Sürüm 3.0
 
 - **Her saat başı:** son 10 saniyede büyük geri sayım; saat başında kedi Noel Baba şapkası takar, konfeti uçar, bir dakika kutlar ("Saat 11:00!", gece yarısı "Yeni gün başladı!", 1 Ocak'ta "Mutlu yıllar!"). Kedi uyurken yapılmaz.

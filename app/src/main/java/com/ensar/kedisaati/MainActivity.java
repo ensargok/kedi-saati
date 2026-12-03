@@ -84,6 +84,10 @@ public class MainActivity extends Activity {
     private IsikIzleyici isik;
     private SesIzleyici ses;
     private HavaServisi hava;
+    private FinansServisi finans;
+    private SosyalServisi sosyal;
+    private View bilgiIcerik;
+    private float olayGenislik;
     private android.widget.ImageView ayarDugmesi;
 
     // Saatli olaylar: gece yarısı sayımı ve mesajlar (saat alanında gösterilir)
@@ -216,8 +220,8 @@ public class MainActivity extends Activity {
         ayarDugmesi.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         ayarDugmesi.setAlpha(0.45f);
         ayarDugmesi.setContentDescription("Ayarlar");
-        ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik, this::tamEkran,
-                () -> renkOraniUygula(renkOrani)));
+        ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik,
+                () -> { tamEkran(); sosyal.simdiYenile(); }, () -> renkOraniUygula(renkOrani)));
         kok.addView(ayarDugmesi, new FrameLayout.LayoutParams(0, 0));
 
         // --- saatli olay yazıları (geri sayım, günaydın, kahve, mama) ---
@@ -247,6 +251,8 @@ public class MainActivity extends Activity {
         isik = new IsikIzleyici(this, k -> gorunumuAyarla(k, true));
         ses = new SesIzleyici(g -> { /* kedi, oynayan klip bitince tepki verir */ });
         hava = new HavaServisi(this::havaGuncelle);
+        finans = new FinansServisi();
+        sosyal = new SosyalServisi(this);
         yonetmen = new KediYonetmen(new KediYonetmen.Durum() {
             @Override public boolean karanlik() { return isik.karanlik(); }
             @Override public boolean gurultulu() { return ses.gurultulu(); }
@@ -254,6 +260,16 @@ public class MainActivity extends Activity {
                 HavaServisi.Durum d = hava.son();
                 return d != null ? d.tepki() : null;
             }
+            @Override public boolean veriVar(KediYonetmen.Gosterim g) {
+                switch (g) {
+                    case DOVIZ: return finans.son() != null;
+                    case HAFTALIK: return hava.son() != null && hava.son().gunler.length >= 5;
+                    case SOSYAL: return sosyal.gosterilecekVeriVar();
+                    default: return true;
+                }
+            }
+            @Override public long gunDogumu() { HavaServisi.Durum d = hava.son(); return d != null ? d.gunDogumu : 0; }
+            @Override public long gunBatimi() { HavaServisi.Durum d = hava.son(); return d != null ? d.gunBatimi : 0; }
         });
         motor = new VideoMotoru(this, a, b, new VideoMotoru.Secici() {
             @Override public Klip siradaki(Klip simdiki) { return yonetmen.siradaki(simdiki); }
@@ -294,6 +310,8 @@ public class MainActivity extends Activity {
 
         isik.baslat();
         hava.baslat();
+        finans.baslat();
+        sosyal.baslat();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ses.baslat();
         } else {
@@ -313,6 +331,8 @@ public class MainActivity extends Activity {
         isik.durdur();
         ses.durdur();
         hava.durdur();
+        finans.durdur();
+        sosyal.durdur();
         sahnedenCik(false);
     }
 
@@ -387,6 +407,7 @@ public class MainActivity extends Activity {
         olp.leftMargin = sol;
         olp.topMargin = vy;
         olayBlok.setLayoutParams(olp);
+        olayGenislik = genislik;
         olayBlok.setPadding(0, Math.round(vh * 0.08f), 0, 0);
         geriSayimYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, ledBoyu("88", genislik * 0.6f, vh * 0.42f));
         olayBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(vh * 0.13f, genislik / 7.5f));
@@ -500,6 +521,7 @@ public class MainActivity extends Activity {
     }
 
     private void olayYazilari(String baslik, String alt) {
+        if (bilgiIcerik != null) { olayBlok.removeView(bilgiIcerik); bilgiIcerik = null; }
         geriSayimYazi.setVisibility(View.GONE);
         olayBaslik.setVisibility(View.VISIBLE);
         olayAlt.setVisibility(alt == null ? View.GONE : View.VISIBLE);
@@ -514,6 +536,153 @@ public class MainActivity extends Activity {
         olayAc();
         handler.removeCallbacks(olayKapat);
         if (sure > 0) handler.postDelayed(olayKapat, sure);
+    }
+
+    // --------------------------------------------------- bilgi panelleri
+
+    private static final SimpleDateFormat SAAT_DK = new SimpleDateFormat("HH:mm", Locale.getDefault());
+
+    private void gosterimGoster(KediYonetmen.Gosterim g) {
+        HavaServisi.Durum h = hava.son();
+        switch (g) {
+            case GUN_BATIMI:
+                olayGoster("Gün battı 🌅", h != null && h.yarinGunDogumu > 0
+                        ? "Yarın gün doğumu " + SAAT_DK.format(new Date(h.yarinGunDogumu)) : null, 10_000);
+                break;
+            case GUN_DOGUMU:
+                olayGoster("Günaydın, gün doğdu ☀️", h != null && h.gunBatimi > 0
+                        ? "Gün batımı " + SAAT_DK.format(new Date(h.gunBatimi)) : null, 10_000);
+                break;
+            case SU:
+                olayGoster("Su içme vakti 💧", "Bir bardak su iç", 10_000);
+                break;
+            case DOVIZ: bilgiGoster(dovizPaneli(), 13_000); break;
+            case HAFTALIK: bilgiGoster(haftalikPanel(), 13_000); break;
+            case SOSYAL: bilgiGoster(sosyalPaneli(), 13_000); break;
+        }
+    }
+
+    private void bilgiGoster(View icerik, long sure) {
+        if (geceModu != 0 || icerik == null) return;
+        if (bilgiIcerik != null) olayBlok.removeView(bilgiIcerik);
+        geriSayimYazi.setVisibility(View.GONE);
+        olayBaslik.setVisibility(View.GONE);
+        olayAlt.setVisibility(View.GONE);
+        bilgiIcerik = icerik;
+        olayBlok.addView(icerik, new LinearLayout.LayoutParams(-1, -2));
+        olayAc();
+        handler.removeCallbacks(olayKapat);
+        handler.postDelayed(olayKapat, sure);
+    }
+
+    private TextView panelBaslik(String metin) {
+        TextView t = yazi(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        t.setText(metin);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor((Integer) new ArgbEvaluator().evaluate(renkOrani, YAZI_GUNDUZ, YAZI_GECE));
+        t.setAlpha(0.8f);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.05f);
+        t.setPadding(0, 0, 0, Math.round(sahneVh * 0.035f));
+        return t;
+    }
+
+    private int ledRengi() { return (Integer) new ArgbEvaluator().evaluate(renkOrani, LED_GUNDUZ, LED_GECE); }
+    private int yaziRengi() { return (Integer) new ArgbEvaluator().evaluate(renkOrani, YAZI_GUNDUZ, YAZI_GECE); }
+
+    /** Etiket solda, LED değer sağda, isteğe bağlı küçük not (değişim) en sağda. */
+    private View satir(String etiket, String deger, String not, int notRengi) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, Math.round(sahneVh * 0.012f), 0, Math.round(sahneVh * 0.012f));
+        TextView e = yazi(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        e.setText(etiket);
+        e.setTextColor(yaziRengi());
+        e.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.055f);
+        r.addView(e, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView v = ledYazi(deger);
+        v.setTextColor(ledRengi());
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.075f);
+        v.setShadowLayer(sahneVh * 0.006f, 0, 0, Color.argb(120, Color.red(ledRengi()), Color.green(ledRengi()), Color.blue(ledRengi())));
+        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        TextView n = yazi(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        n.setText(not == null ? "" : not);
+        n.setTextColor(notRengi);
+        n.setGravity(Gravity.END);
+        n.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.04f);
+        r.addView(n, new LinearLayout.LayoutParams(Math.round(olayGenislik * 0.17f), -2));
+        return r;
+    }
+
+    private View dovizPaneli() {
+        FinansServisi.Durum f = finans.son();
+        if (f == null) return null;
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(Math.round(olayGenislik * 0.06f), 0, Math.round(olayGenislik * 0.04f), 0);
+        p.addView(panelBaslik("Piyasalar" + (f.guncelleme.isEmpty() ? "" : " · " + f.guncelleme)));
+        for (FinansServisi.Kur k : new FinansServisi.Kur[]{f.altin, f.dolar, f.euro}) {
+            if (k == null) continue;
+            String deger = String.format(Locale.getDefault(), k.satis >= 1000 ? "%,.0f" : "%.2f", k.satis);
+            int renk = k.degisim == null ? Color.TRANSPARENT : k.dustu() ? Color.rgb(0xFF, 0x6B, 0x6B) : Color.rgb(0x6B, 0xE0, 0x8A);
+            String not = k.degisim == null ? null : (k.dustu() ? "▼ " : "▲ ") + k.degisim.replace("-", "");
+            p.addView(satir(k.ad, deger + " ₺", not, renk));
+        }
+        return p;
+    }
+
+    private View sosyalPaneli() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(Math.round(olayGenislik * 0.06f), 0, Math.round(olayGenislik * 0.04f), 0);
+        p.addView(panelBaslik(SosyalServisi.KANAL_ADI));
+        int bos = Color.TRANSPARENT;
+        if (sosyal.youtube >= 0) p.addView(satir("YouTube", SosyalServisi.kisa(sosyal.youtube), "abone", yaziRengi()));
+        if (sosyal.instagram >= 0) p.addView(satir("Instagram", SosyalServisi.kisa(sosyal.instagram), "takipçi", yaziRengi()));
+        long fb = sosyal.facebook();
+        if (fb >= 0) p.addView(satir("Facebook", SosyalServisi.kisa(fb), "takipçi", yaziRengi()));
+        return p.getChildCount() > 1 ? p : null;
+    }
+
+    private View haftalikPanel() {
+        HavaServisi.Durum h = hava.son();
+        if (h == null || h.gunler.length == 0) return null;
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.addView(panelBaslik(HavaServisi.YER + " · " + h.gunler.length + " günlük hava"));
+        LinearLayout sira = new LinearLayout(this);
+        sira.setOrientation(LinearLayout.HORIZONTAL);
+        SimpleDateFormat gunAdi = new SimpleDateFormat("EEE", Locale.getDefault());
+        int ikon = Math.round(Math.min(sahneVh * 0.10f, olayGenislik / h.gunler.length * 0.7f));
+        for (int i = 0; i < h.gunler.length; i++) {
+            LinearLayout k = new LinearLayout(this);
+            k.setOrientation(LinearLayout.VERTICAL);
+            k.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView ad = yazi(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ad.setText(i == 0 ? "Bugün" : gunAdi.format(new Date(h.gunler[i])));
+            ad.setTextColor(yaziRengi());
+            ad.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.036f);
+            k.addView(ad);
+            HavaIkonu hi = new HavaIkonu(this);
+            hi.tur(HavaServisi.tur(h.gunKod[i]));
+            hi.renk(yaziRengi());
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ikon, ikon);
+            ilp.topMargin = ilp.bottomMargin = Math.round(sahneVh * 0.012f);
+            k.addView(hi, ilp);
+            TextView mx = ledYazi(Math.round(h.gunMax[i]) + "°");
+            mx.setTextColor(ledRengi());
+            mx.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.05f);
+            k.addView(mx);
+            TextView mn = yazi(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            mn.setText(Math.round(h.gunMin[i]) + "°");
+            mn.setTextColor(yaziRengi());
+            mn.setAlpha(0.7f);
+            mn.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.036f);
+            k.addView(mn);
+            sira.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        p.addView(sira);
+        return p;
     }
 
     private void olayAc() {
@@ -537,7 +706,7 @@ public class MainActivity extends Activity {
         havaIkonu.tur(d.tur());
         dereceYazi.setText(Math.round(d.sicaklik) + "°");
         havaYazi.setText(HavaServisi.YER + "\n" + d.durumMetni() + " · Rüzgâr " + Math.round(d.ruzgar) + " km/s");
-        yarinYazi.setText(d.yarinKisa());
+        yarinYazi.setText(d.yarinKisa() + (d.gunBatimi > 0 ? "  ·  🌅 " + SAAT_DK.format(new Date(d.gunBatimi)) : ""));
         koseHava.setText(HavaServisi.YER + " " + Math.round(d.sicaklik) + "°\n" + d.durumMetni());
     }
 
@@ -556,6 +725,8 @@ public class MainActivity extends Activity {
         } else if (sahnede && klip.baslangic == Klip.Poz.OTURMA) {
             sahnedenCik(true); // güvenlik: sahne bir şekilde yarıda kaldıysa
         }
+        KediYonetmen.Gosterim g = yonetmen.gosterimAl();
+        if (g != null) gosterimGoster(g);
         switch (klip) {
             case SABAH_GERINME: olayGoster("Günaydın!", tarihYazi.getText().toString(), 9000); break;
             case KAHVE: olayGoster("Kahve molası ☕", "Bir kahve iç, biraz dinlen", 10000); break;
