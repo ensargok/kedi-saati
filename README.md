@@ -26,7 +26,7 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
   - 7 günlük Kozlu havası (kedi patisini uzatır).
   - Takipçiler, "Tarihin Sıfır Noktası" (kedi kalp gönderir): YouTube (ayarlara API anahtarı girilince), Instagram (otomatik, engellenirse son bilinen), Facebook (elle).
 - **Gün batımı / doğumu:** kedi pencereye bakar, saat yazılır. Ana ekranda gün batımı saati.
-- **Su hatırlatıcısı:** 09:30–21:30 arası 2 saatte bir.
+- **Su hatırlatıcısı:** 09:30–21:30 arası 2 saatte bir; kedi kabından su içer, sağda sarı ve büyük "Su içme vakti" yazar. Ayarlardan "şimdi dene" ile denenebilir.
 - **Yeni boş anlar:** balon, serçe, hediye kutusu. **Uykuda rüya** (~4 dk'da bir).
 
 ## Sürüm 3.0

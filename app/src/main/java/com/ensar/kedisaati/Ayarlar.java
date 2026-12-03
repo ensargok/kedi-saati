@@ -84,7 +84,8 @@ public class Ayarlar {
     }
 
     /** Paneli açar; açıkken anlık ses ve ışık değerleri her yarım saniyede güncellenir. */
-    public static void goster(Activity a, SesIzleyici ses, IsikIzleyici isik, Runnable kapaninca, Runnable renkDegisti) {
+    public static void goster(Activity a, SesIzleyici ses, IsikIzleyici isik, Runnable kapaninca, Runnable renkDegisti,
+                              Runnable suDene) {
         float dp = a.getResources().getDisplayMetrics().density;
         int yazi = Color.rgb(0xE9, 0xDC, 0xC6);
         int led = Color.rgb(0xFF, 0xB5, 0x4A);
@@ -179,6 +180,14 @@ public class Ayarlar {
                 isikBaslik, isikDeger, isikCubuk, isikCanli, isikNot, renkBaslik, renkSatiri, renkAdi,
                 sosyalBaslik, ytEtiket, ytAlan, fbEtiket, fbAlan, igNot}) kok.addView(v);
 
+        // --- Deneme ---
+        android.widget.Button suDugme = new android.widget.Button(a);
+        suDugme.setText("Su hatırlatıcısını şimdi dene");
+        suDugme.setAllCaps(false);
+        LinearLayout.LayoutParams sdl = new LinearLayout.LayoutParams(-2, -2);
+        sdl.topMargin = Math.round(18 * dp);
+        kok.addView(suDugme, sdl);
+
         Runnable degerleriYaz = () -> {
             sesDeger.setText(String.format(Locale.getDefault(), "+%.0f dB", SesIzleyici.TETIK_FARK_DB));
             isikDeger.setText(String.format(Locale.getDefault(), "%.1f lux altında uyu", IsikIzleyici.KARANLIK_LUX));
@@ -220,6 +229,7 @@ public class Ayarlar {
                 .setPositiveButton("Tamam", null)
                 .setNeutralButton("Varsayılan", null)
                 .create();
+        suDugme.setOnClickListener(v -> { if (suDene != null) suDene.run(); d.dismiss(); });
         d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
             sesCubuk.setProgress(Math.round(VARSAYILAN_SES) - SES_MIN);
             isikCubuk.setProgress(Math.round(VARSAYILAN_ISIK / ISIK_ADIM));

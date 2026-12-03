@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private SosyalServisi sosyal;
     private View bilgiIcerik;
     private float olayGenislik;
+    private boolean olayBuyukModu;
     private android.widget.ImageView ayarDugmesi;
 
     // Saatli olaylar: gece yarısı sayımı ve mesajlar (saat alanında gösterilir)
@@ -221,7 +222,8 @@ public class MainActivity extends Activity {
         ayarDugmesi.setAlpha(0.45f);
         ayarDugmesi.setContentDescription("Ayarlar");
         ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik,
-                () -> { tamEkran(); sosyal.simdiYenile(); }, () -> renkOraniUygula(renkOrani)));
+                () -> { tamEkran(); sosyal.simdiYenile(); }, () -> renkOraniUygula(renkOrani),
+                () -> { yonetmen.suOneAl(); Toast.makeText(this, "Kedi bir sonraki klipten sonra su içecek", Toast.LENGTH_SHORT).show(); }));
         kok.addView(ayarDugmesi, new FrameLayout.LayoutParams(0, 0));
 
         // --- saatli olay yazıları (geri sayım, günaydın, kahve, mama) ---
@@ -495,6 +497,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (kalan <= 10) {
+            olayStiliniSifirla();
             geceModu = 1;
             geriSayimYazi.setVisibility(View.VISIBLE);
             olayBaslik.setVisibility(View.GONE);
@@ -521,6 +524,7 @@ public class MainActivity extends Activity {
     }
 
     private void olayYazilari(String baslik, String alt) {
+        olayStiliniSifirla();
         if (bilgiIcerik != null) { olayBlok.removeView(bilgiIcerik); bilgiIcerik = null; }
         geriSayimYazi.setVisibility(View.GONE);
         olayBaslik.setVisibility(View.VISIBLE);
@@ -554,7 +558,8 @@ public class MainActivity extends Activity {
                         ? "Gün batımı " + SAAT_DK.format(new Date(h.gunBatimi)) : null, 10_000);
                 break;
             case SU:
-                olayGoster("Su içme vakti 💧", "Bir bardak su iç", 10_000);
+                // Sarı, kocaman, iki satır: kedi su içerken sağda durur
+                buyukOlayGoster("Su içme\nvakti 💧", "Bir bardak su iç", SU_SARISI, 14_000);
                 break;
             case DOVIZ: bilgiGoster(dovizPaneli(), 13_000); break;
             case HAFTALIK: bilgiGoster(haftalikPanel(), 13_000); break;
@@ -562,9 +567,43 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final int SU_SARISI = Color.rgb(0xFF, 0xD2, 0x3F);
+
+    /** Renkli ve alana sığabilecek en büyük boyutta mesaj (ör. su hatırlatıcısı). */
+    private void buyukOlayGoster(String baslik, String alt, int renk, long sure) {
+        if (geceModu != 0) return;
+        olayGoster(baslik, alt, sure);
+        Paint p = new Paint();
+        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setTextSize(100);
+        float enGenis = 1;
+        for (String satir : baslik.split("\n")) enGenis = Math.max(enGenis, p.measureText(satir));
+        float boyut = Math.min(sahneVh * 0.22f, 100f * olayGenislik * 0.92f / enGenis);
+        olayBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, boyut);
+        olayBaslik.setLineSpacing(0, 0.92f);
+        olayBaslik.setTextColor(renk);
+        olayBaslik.setShadowLayer(boyut * 0.08f, 0, 0, Color.argb(120, Color.red(renk), Color.green(renk), Color.blue(renk)));
+        olayAlt.setTextColor(renk);
+        olayAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.06f);
+        olayBuyukModu = true;
+    }
+
+    /** buyukOlayGoster'in değiştirdiği yazı stilini normale döndürür. */
+    private void olayStiliniSifirla() {
+        if (!olayBuyukModu) return;
+        olayBuyukModu = false;
+        olayBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(sahneVh * 0.13f, olayGenislik / 7.5f));
+        olayBaslik.setLineSpacing(0, 1f);
+        olayBaslik.setTextColor(Color.WHITE);
+        olayBaslik.setShadowLayer(0, 0, 0, 0);
+        olayAlt.setTextColor(yaziRengi());
+        olayAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, sahneVh * 0.05f);
+    }
+
     private void bilgiGoster(View icerik, long sure) {
         if (geceModu != 0 || icerik == null) return;
         if (bilgiIcerik != null) olayBlok.removeView(bilgiIcerik);
+        olayStiliniSifirla();
         geriSayimYazi.setVisibility(View.GONE);
         olayBaslik.setVisibility(View.GONE);
         olayAlt.setVisibility(View.GONE);

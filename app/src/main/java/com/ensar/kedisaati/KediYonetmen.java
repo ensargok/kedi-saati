@@ -81,6 +81,10 @@ public class KediYonetmen {
     private long sonrakiBilgiZamani, sonrakiRuyaZamani;
     private int bilgiSirasi;
     private Gosterim aktifGosterim;
+    private boolean suIstegi;
+
+    /** Test için: su hatırlatıcısı bir sonraki uygun anda gelsin. */
+    public void suOneAl() { suIstegi = true; }
 
     /** Test için değiştirilebilir saat. */
     static java.util.function.LongSupplier SAAT = System::currentTimeMillis;
@@ -126,6 +130,7 @@ public class KediYonetmen {
         long batim = durum.gunBatimi(), dogum = durum.gunDogumu();
         if (batim > 0 && simdi >= batim && simdi < batim + 10 * 60_000 && batimGunu != gun) return Gosterim.GUN_BATIMI;
         if (dogum > 0 && simdi >= dogum && simdi < dogum + 10 * 60_000 && dogumGunu != gun) return Gosterim.GUN_DOGUMU;
+        if (suIstegi) return Gosterim.SU;
         int saat = c.get(Calendar.HOUR_OF_DAY), dk = c.get(Calendar.MINUTE);
         if (dk >= 30 && dk < 35 && suSaati != gun * 24 + saat) for (int s : SU_SAATLERI) if (s == saat) return Gosterim.SU;
         return null;
@@ -230,7 +235,7 @@ public class KediYonetmen {
             int gun = c.get(Calendar.DAY_OF_YEAR);
             if (o == Gosterim.GUN_BATIMI) batimGunu = gun;
             else if (o == Gosterim.GUN_DOGUMU) dogumGunu = gun;
-            else if (o == Gosterim.SU) suSaati = gun * 24 + c.get(Calendar.HOUR_OF_DAY);
+            else if (o == Gosterim.SU) { suSaati = gun * 24 + c.get(Calendar.HOUR_OF_DAY); suIstegi = false; }
         } else if (simdi >= sonrakiBilgiZamani) {
             Gosterim b = bekleyenBilgi();
             if (b != null && klip == gosterimKlibi(b)) {
