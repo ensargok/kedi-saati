@@ -14,6 +14,25 @@ public enum Klip {
     GECE_HUYSUZLUGU(R.raw.gece_huysuzlugu, Poz.OTURMA, Poz.OTURMA),
     KELEBEK(R.raw.kelebek, Poz.OTURMA, Poz.OTURMA),
     FARE(R.raw.fare, Poz.OTURMA, Poz.OTURMA),
+    YUMAK(R.raw.yumak, Poz.OTURMA, Poz.OTURMA),
+    LAZER(R.raw.lazer, Poz.OTURMA, Poz.OTURMA),
+    SAATE_PATI(R.raw.saate_pati, Poz.OTURMA, Poz.OTURMA),
+    KUTU(R.raw.kutu, Poz.OTURMA, Poz.OTURMA),
+    EKRAN_TIK(R.raw.ekran_tik, Poz.OTURMA, Poz.OTURMA),
+    TEMIZLENME(R.raw.temizlenme, Poz.OTURMA, Poz.OTURMA),
+    KULAK_KASIMA(R.raw.kulak_kasima, Poz.OTURMA, Poz.OTURMA),
+    UYUKLAMA(R.raw.uyuklama, Poz.OTURMA, Poz.OTURMA),
+    MAMA_KABI(R.raw.mama_kabi, Poz.OTURMA, Poz.OTURMA),
+
+    // Saatli sahneler
+    SABAH_GERINME(R.raw.sabah_gerinme, Poz.OTURMA, Poz.OTURMA),
+    KAHVE(R.raw.kahve, Poz.OTURMA, Poz.OTURMA),
+    SAPKA_TAK(R.raw.sapka_tak, Poz.OTURMA, Poz.SAPKA),
+    SAPKA_DONGU(R.raw.sapka_dongu, Poz.SAPKA, Poz.SAPKA),
+    SAPKA_CIKAR(R.raw.sapka_cikar, Poz.SAPKA, Poz.OTURMA),
+    MAMA_AL(R.raw.mama_al, Poz.OTURMA, Poz.ACLIK),
+    MAMA_BEKLE(R.raw.mama_bekle, Poz.ACLIK, Poz.ACLIK),
+    MAMA_BIRAK(R.raw.mama_birak, Poz.ACLIK, Poz.OTURMA),
 
     // Hava sahnesi: ortaya yürü, tepki ver, yerine dön
     ORTAYA_YURUME(R.raw.ortaya_yurume, Poz.OTURMA, Poz.MERKEZ),
@@ -32,7 +51,7 @@ public enum Klip {
     KULAKLIK_DONGU(R.raw.kulaklik_dongu, Poz.KULAKLIK, Poz.KULAKLIK),
     KULAKLIK_CIKAR(R.raw.kulaklik_cikar, Poz.KULAKLIK, Poz.OTURMA);
 
-    public enum Poz { OTURMA, MERKEZ, UYKU, KULAKLIK }
+    public enum Poz { OTURMA, MERKEZ, UYKU, KULAKLIK, SAPKA, ACLIK }
 
     public final int resId;
     public final Poz baslangic;

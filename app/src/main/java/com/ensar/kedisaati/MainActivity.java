@@ -47,8 +47,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     // Görünüm ayarları
-    private static final int LED_GUNDUZ = Color.rgb(0xFF, 0xB5, 0x4A);
-    private static final int LED_GECE = Color.rgb(0x8A, 0x4A, 0x1E);
+    // LED rengi ayarlardan gelir; gece rengi onun loş hali
+    static int LED_GUNDUZ = Color.rgb(0xFF, 0xB5, 0x4A);
+    static int LED_GECE = Color.rgb(0x8A, 0x4A, 0x1E);
     private static final int YAZI_GUNDUZ = Color.rgb(0xE9, 0xDC, 0xC6);
     private static final int YAZI_GECE = Color.rgb(0x6B, 0x5A, 0x45);
     private static final float GECE_PARLAKLIK = 0.05f;
@@ -84,6 +85,13 @@ public class MainActivity extends Activity {
     private SesIzleyici ses;
     private HavaServisi hava;
     private android.widget.ImageView ayarDugmesi;
+
+    // Saatli olaylar: gece yarısı sayımı ve mesajlar (saat alanında gösterilir)
+    private LinearLayout olayBlok;
+    private TextView geriSayimYazi, olayBaslik, olayAlt;
+    private boolean olayAcik;
+    private int geceModu; // 0 yok, 1 geri sayım, 2 kutlama
+    private final Runnable olayKapat = this::olayGizle;
     private int enCokParmak;
 
     private SimpleDateFormat saatBicimi, tarihBicimi;
@@ -208,8 +216,28 @@ public class MainActivity extends Activity {
         ayarDugmesi.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         ayarDugmesi.setAlpha(0.45f);
         ayarDugmesi.setContentDescription("Ayarlar");
-        ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik, this::tamEkran));
+        ayarDugmesi.setOnClickListener(v -> Ayarlar.goster(this, ses, isik, this::tamEkran,
+                () -> renkOraniUygula(renkOrani)));
         kok.addView(ayarDugmesi, new FrameLayout.LayoutParams(0, 0));
+
+        // --- saatli olay yazıları (geri sayım, günaydın, kahve, mama) ---
+        olayBlok = new LinearLayout(this);
+        olayBlok.setOrientation(LinearLayout.VERTICAL);
+        olayBlok.setGravity(Gravity.CENTER);
+        geriSayimYazi = ledYazi("10");
+        geriSayimYazi.setGravity(Gravity.CENTER);
+        olayBaslik = yazi(orta);
+        olayBaslik.setTextColor(Color.WHITE);
+        olayBaslik.setGravity(Gravity.CENTER);
+        olayBaslik.setMaxLines(2);
+        olayAlt = yazi(ince);
+        olayAlt.setGravity(Gravity.CENTER);
+        olayAlt.setMaxLines(2);
+        olayBlok.addView(geriSayimYazi, new LinearLayout.LayoutParams(-1, -2));
+        olayBlok.addView(olayBaslik, new LinearLayout.LayoutParams(-1, -2));
+        olayBlok.addView(olayAlt, new LinearLayout.LayoutParams(-1, -2));
+        olayBlok.setAlpha(0f);
+        kok.addView(olayBlok, new FrameLayout.LayoutParams(0, 0));
 
         kok.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
             if (r - l != or - ol || bt - t != ob - ot) yerlestir(r - l, bt - t);
@@ -354,6 +382,17 @@ public class MainActivity extends Activity {
         alp2.topMargin = Math.round(vh * 0.04f);
         anaBlok.setLayoutParams(alp2);
 
+        // Olay yazıları da saatin yerinde
+        FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(genislik, vh);
+        olp.leftMargin = sol;
+        olp.topMargin = vy;
+        olayBlok.setLayoutParams(olp);
+        olayBlok.setPadding(0, Math.round(vh * 0.08f), 0, 0);
+        geriSayimYazi.setTextSize(TypedValue.COMPLEX_UNIT_PX, ledBoyu("88", genislik * 0.6f, vh * 0.42f));
+        olayBaslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(vh * 0.13f, genislik / 7.5f));
+        olayAlt.setTextSize(TypedValue.COMPLEX_UNIT_PX, vh * 0.05f);
+        olayAlt.setPadding(0, Math.round(vh * 0.025f), 0, 0);
+
         // Köşe saat
         float koseBoyu = vh * 0.11f;
         koseHayalet.setTextSize(TypedValue.COMPLEX_UNIT_PX, koseBoyu);
@@ -422,6 +461,74 @@ public class MainActivity extends Activity {
             String tarih = tarihBicimi.format(simdi);
             tarihYazi.setText(tarih.substring(0, 1).toUpperCase(Locale.getDefault()) + tarih.substring(1));
         }
+        geceYarisiKontrol();
+    }
+
+    /** Her saatin son 10 saniyesinde büyük geri sayım, saat başında 30 sn kutlama yazısı (kedi uyanıkken). */
+    private void geceYarisiKontrol() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int dk = c.get(java.util.Calendar.MINUTE), sn = c.get(java.util.Calendar.SECOND);
+        int kalan = 3600 - (dk * 60 + sn);
+        if (isik.karanlik()) {
+            if (geceModu != 0) { geceModu = 0; olayGizle(); }
+            return;
+        }
+        if (kalan <= 10) {
+            geceModu = 1;
+            geriSayimYazi.setVisibility(View.VISIBLE);
+            olayBaslik.setVisibility(View.GONE);
+            olayAlt.setVisibility(View.VISIBLE);
+            geriSayimYazi.setText(String.valueOf(kalan));
+            int sonraki = (c.get(java.util.Calendar.HOUR_OF_DAY) + 1) % 24;
+            olayAlt.setText(sonraki == 0 ? "Gece yarısına" : String.format(Locale.getDefault(), "Saat %02d:00'a", sonraki));
+            olayAc();
+        } else if (dk == 0 && sn < 30) {
+            if (geceModu != 2) {
+                geceModu = 2;
+                int saat = c.get(java.util.Calendar.HOUR_OF_DAY);
+                boolean yilbasi = saat == 0 && c.get(java.util.Calendar.DAY_OF_YEAR) == 1;
+                String baslik = yilbasi ? "Mutlu yıllar " + c.get(java.util.Calendar.YEAR) + "!"
+                        : saat == 0 ? "Yeni gün başladı!"
+                        : String.format(Locale.getDefault(), "Saat %02d:00!", saat);
+                olayYazilari(baslik, yilbasi ? "🎉 🎄 🎉" : "🎉 🎉 🎉");
+            }
+            olayAc();
+        } else if (geceModu != 0) {
+            geceModu = 0;
+            olayGizle();
+        }
+    }
+
+    private void olayYazilari(String baslik, String alt) {
+        geriSayimYazi.setVisibility(View.GONE);
+        olayBaslik.setVisibility(View.VISIBLE);
+        olayAlt.setVisibility(alt == null ? View.GONE : View.VISIBLE);
+        olayBaslik.setText(baslik);
+        if (alt != null) olayAlt.setText(alt);
+    }
+
+    /** Saatin yerinde bir mesaj göster; sure < 0 ise kapatılana kadar kalır. */
+    private void olayGoster(String baslik, String alt, long sure) {
+        if (geceModu != 0) return;
+        olayYazilari(baslik, alt);
+        olayAc();
+        handler.removeCallbacks(olayKapat);
+        if (sure > 0) handler.postDelayed(olayKapat, sure);
+    }
+
+    private void olayAc() {
+        if (olayAcik) return;
+        olayAcik = true;
+        if (!sahnede) anaBlok.animate().alpha(0f).setStartDelay(0).setDuration(500).start();
+        olayBlok.animate().alpha(1f).setStartDelay(0).setDuration(500).start();
+    }
+
+    private void olayGizle() {
+        if (!olayAcik) return;
+        olayAcik = false;
+        handler.removeCallbacks(olayKapat);
+        olayBlok.animate().alpha(0f).setStartDelay(0).setDuration(600).start();
+        if (!sahnede) anaBlok.animate().alpha(1f).setStartDelay(300).setDuration(600).start();
     }
 
     // ------------------------------------------------------------- hava durumu
@@ -448,6 +555,13 @@ public class MainActivity extends Activity {
             sahnedenCik(true);
         } else if (sahnede && klip.baslangic == Klip.Poz.OTURMA) {
             sahnedenCik(true); // güvenlik: sahne bir şekilde yarıda kaldıysa
+        }
+        switch (klip) {
+            case SABAH_GERINME: olayGoster("Günaydın!", tarihYazi.getText().toString(), 9000); break;
+            case KAHVE: olayGoster("Kahve molası ☕", "Bir kahve iç, biraz dinlen", 10000); break;
+            case MAMA_AL: olayGoster("Acıktım…", "Mama saati! 🍽", -1); break;
+            case MAMA_BIRAK: handler.postDelayed(olayKapat, 2500); break;
+            default: break;
         }
     }
 
@@ -497,7 +611,7 @@ public class MainActivity extends Activity {
         sagBlok.animate().alpha(0f).setStartDelay(0).setDuration(sure / 2).start();
         koseBlok.animate().alpha(0f).setStartDelay(animasyonlu ? 2500 : 0).setDuration(sure / 2).start();
         ayarDugmesi.animate().alpha(renkOrani > 0.5f ? 0.2f : 0.45f).setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
-        anaBlok.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).alpha(1f)
+        anaBlok.animate().translationX(0).translationY(0).scaleX(1f).scaleY(1f).alpha(olayAcik ? 0f : 1f)
                 .setStartDelay(animasyonlu ? 2800 : 0).setDuration(sure).start();
     }
 
@@ -524,13 +638,13 @@ public class MainActivity extends Activity {
         int hayalet = Color.argb(18, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
         int parilti = Color.argb(oran > 0.5f ? 60 : 140, Color.red(ledRenk), Color.green(ledRenk), Color.blue(ledRenk));
 
-        for (TextView t : new TextView[]{saatYazi, koseSaat, dereceYazi, sicaklikBuyuk}) {
+        for (TextView t : new TextView[]{saatYazi, koseSaat, dereceYazi, sicaklikBuyuk, geriSayimYazi}) {
             t.setTextColor(ledRenk);
             t.setShadowLayer(Math.max(4f, t.getTextSize() * 0.07f), 0, 0, parilti);
         }
         saatHayalet.setTextColor(hayalet);
         koseHayalet.setTextColor(hayalet);
-        for (TextView t : new TextView[]{tarihYazi, havaYazi, yarinYazi, koseHava, mesajAlt, mesajUst, sicaklikAlt}) t.setTextColor(yaziRenk);
+        for (TextView t : new TextView[]{tarihYazi, havaYazi, yarinYazi, koseHava, mesajAlt, mesajUst, sicaklikAlt, olayAlt}) t.setTextColor(yaziRenk);
         tarihYazi.setAlpha(0.8f);
         yarinYazi.setAlpha(0.75f);
         havaIkonu.renk(yaziRenk);
@@ -543,6 +657,11 @@ public class MainActivity extends Activity {
     private void jestleriKur() {
         final GestureDetector algilayici = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
+
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                yonetmen.dokunuldu();
+                return true;
+            }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
                 IsikIzleyici.Mod yeni;

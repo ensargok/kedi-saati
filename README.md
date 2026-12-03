@@ -19,6 +19,13 @@ Android masaüstü saati: solda canlı siyah kedi, sağda büyük kehribar LED s
 - **Gürültü:** Oda sesi ≈55 dB'yi 1,5 sn geçerse kedi sinirlenip kulaklık takar; 10 sn sessizlik olunca çıkarır. Ses kaydedilmez, sadece seviye ölçülür.
 - **Boş anlar:** 40–100 sn'de bir göz kırpar, saate bakar, etrafında kelebekler uçar ya da önünden fare geçer. Her saat başı saate bakar. Gece 00–06 arası uyandırılırsa huysuzlanır.
 
+## Sürüm 3.0
+
+- **Her saat başı:** son 10 saniyede büyük geri sayım; saat başında kedi Noel Baba şapkası takar, konfeti uçar, bir dakika kutlar ("Saat 11:00!", gece yarısı "Yeni gün başladı!", 1 Ocak'ta "Mutlu yıllar!"). Kedi uyurken yapılmaz.
+- **07:00** Günaydın ve gerinme · **12:00** ağzında mama kabıyla bir dakika bekler ("Acıktım…") · **15:00** "Kahve molası".
+- **Boş anlar (13):** kelebek, fare, yumak, lazer, saate pati, kutu, ekrana tıklama, temizlenme, kulak kaşıma, uyuklama, mama kabı, göz kırpma, saate bakış — her turda hepsi bir kez, karışık sırayla.
+- **Dokun:** kedi göz kırpar. **Ayarlar:** saat rengi seçilebilir.
+
 ## Ayarlar
 
 Sol üstteki dişli simgesine dokun:

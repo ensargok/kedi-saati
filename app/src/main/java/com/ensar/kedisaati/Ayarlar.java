@@ -17,7 +17,7 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Ayarlar paneli: gürültü (desibel) ve ışık eşiği. Değerler kaydedilir.
+ * Ayarlar paneli: gürültü (desibel), ışık eşiği ve saat rengi. Değerler kaydedilir.
  *
  * - Ses: kedi, ses odanın sessizlik seviyesinin bu kadar dB üstüne çıkınca kulaklık takar.
  * - Işık: oda bu lux değerinin altına inince kedi uyur; uyanma eşiği otomatik biraz yukarıdadır.
@@ -27,6 +27,14 @@ public class Ayarlar {
     private static final String DOSYA = "kedi_ayarlar";
     private static final String SES = "ses_fark_db";
     private static final String ISIK = "karanlik_lux";
+    private static final String RENK = "saat_rengi";
+
+    /** Saat rengi seçenekleri (ad, renk). */
+    static final String[] RENK_ADLARI = {"Kehribar", "Kırmızı", "Yeşil", "Mavi", "Beyaz", "Mor", "Pembe"};
+    static final int[] RENKLER = {
+            Color.rgb(0xFF, 0xB5, 0x4A), Color.rgb(0xFF, 0x4A, 0x3D), Color.rgb(0x4C, 0xFF, 0x7A),
+            Color.rgb(0x4A, 0xB8, 0xFF), Color.rgb(0xF2, 0xF2, 0xF2), Color.rgb(0xC7, 0x7D, 0xFF),
+            Color.rgb(0xFF, 0x7A, 0xC6)};
 
     static final float VARSAYILAN_SES = 15f;
     static final float VARSAYILAN_ISIK = 1.5f;
@@ -40,6 +48,14 @@ public class Ayarlar {
         SharedPreferences p = c.getSharedPreferences(DOSYA, Context.MODE_PRIVATE);
         sesAyarla(p.getFloat(SES, VARSAYILAN_SES));
         isikAyarla(p.getFloat(ISIK, VARSAYILAN_ISIK));
+        renkAyarla(p.getInt(RENK, RENKLER[0]));
+    }
+
+    private static void renkAyarla(int renk) {
+        MainActivity.LED_GUNDUZ = renk;
+        // Gece rengi: aynı rengin loş, biraz sıcak hali
+        MainActivity.LED_GECE = Color.rgb(Math.round(Color.red(renk) * 0.55f),
+                Math.round(Color.green(renk) * 0.42f), Math.round(Color.blue(renk) * 0.4f));
     }
 
     private static void sesAyarla(float fark) { SesIzleyici.TETIK_FARK_DB = fark; }
@@ -53,11 +69,12 @@ public class Ayarlar {
         c.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).edit()
                 .putFloat(SES, SesIzleyici.TETIK_FARK_DB)
                 .putFloat(ISIK, IsikIzleyici.KARANLIK_LUX)
+                .putInt(RENK, MainActivity.LED_GUNDUZ)
                 .apply();
     }
 
     /** Paneli açar; açıkken anlık ses ve ışık değerleri her yarım saniyede güncellenir. */
-    public static void goster(Activity a, SesIzleyici ses, IsikIzleyici isik, Runnable kapaninca) {
+    public static void goster(Activity a, SesIzleyici ses, IsikIzleyici isik, Runnable kapaninca, Runnable renkDegisti) {
         float dp = a.getResources().getDisplayMetrics().density;
         int yazi = Color.rgb(0xE9, 0xDC, 0xC6);
         int led = Color.rgb(0xFF, 0xB5, 0x4A);
@@ -90,8 +107,44 @@ public class Ayarlar {
         isikNot.setText("Oda bu değerin altına inince kedi uyur. "
                 + "Sola: sadece tam karanlıkta uyur · Sağa: loş ışıkta da uyur");
 
+        // --- Saat rengi ---
+        TextView renkBaslik = baslik(a, "Saat rengi", yazi);
+        renkBaslik.setPadding(0, Math.round(22 * dp), 0, Math.round(8 * dp));
+        LinearLayout renkSatiri = new LinearLayout(a);
+        renkSatiri.setOrientation(LinearLayout.HORIZONTAL);
+        TextView renkAdi = aciklama(a, yazi);
+        View[] kutular = new View[RENKLER.length];
+        int kutu = Math.round(36 * dp), bosluk = Math.round(8 * dp);
+        Runnable secimiGoster = () -> {
+            for (int i = 0; i < RENKLER.length; i++) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                g.setColor(RENKLER[i]);
+                boolean secili = RENKLER[i] == MainActivity.LED_GUNDUZ;
+                g.setStroke(Math.round((secili ? 3 : 1) * dp), secili ? Color.WHITE : Color.argb(80, 255, 255, 255));
+                kutular[i].setBackground(g);
+                if (secili) renkAdi.setText(RENK_ADLARI[i]);
+            }
+        };
+        for (int i = 0; i < RENKLER.length; i++) {
+            View k = new View(a);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kutu, kutu);
+            lp.rightMargin = bosluk;
+            k.setLayoutParams(lp);
+            k.setContentDescription(RENK_ADLARI[i]);
+            final int renk = RENKLER[i];
+            k.setOnClickListener(v -> {
+                renkAyarla(renk);
+                secimiGoster.run();
+                if (renkDegisti != null) renkDegisti.run();
+            });
+            kutular[i] = k;
+            renkSatiri.addView(k);
+        }
+        secimiGoster.run();
+
         for (View v : new View[]{sesBaslik, sesDeger, sesCubuk, sesCanli, sesNot,
-                isikBaslik, isikDeger, isikCubuk, isikCanli, isikNot}) kok.addView(v);
+                isikBaslik, isikDeger, isikCubuk, isikCanli, isikNot, renkBaslik, renkSatiri, renkAdi}) kok.addView(v);
 
         Runnable degerleriYaz = () -> {
             sesDeger.setText(String.format(Locale.getDefault(), "+%.0f dB", SesIzleyici.TETIK_FARK_DB));
@@ -130,13 +183,16 @@ public class Ayarlar {
 
         AlertDialog d = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Ayarlar")
-                .setView(kok)
+                .setView(kaydirmali(a, kok))
                 .setPositiveButton("Tamam", null)
                 .setNeutralButton("Varsayılan", null)
                 .create();
         d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
             sesCubuk.setProgress(Math.round(VARSAYILAN_SES) - SES_MIN);
             isikCubuk.setProgress(Math.round(VARSAYILAN_ISIK / ISIK_ADIM));
+            renkAyarla(RENKLER[0]);
+            secimiGoster.run();
+            if (renkDegisti != null) renkDegisti.run();
         }));
         d.setOnDismissListener(x -> {
             h.removeCallbacksAndMessages(null);
@@ -145,6 +201,13 @@ public class Ayarlar {
         });
         if (d.getWindow() != null) d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         d.show();
+    }
+
+    /** Yatay ekranda panel sığmazsa kaydırılabilsin. */
+    private static View kaydirmali(Context c, View icerik) {
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.addView(icerik);
+        return sv;
     }
 
     private static TextView baslik(Context c, String s, int renk) {
